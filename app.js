@@ -3,6 +3,12 @@
   const KNOWN = [...Object.keys(window.ORDERS), ...Object.keys(window.CATALOG)];
   const LS = 'packcheck.v1';
 
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/station-sw.js').then(() => navigator.serviceWorker.ready)
+      .then(() => { $('stationCache').textContent = 'Saved on device · 3 voices'; })
+      .catch(() => { $('stationCache').textContent = 'Offline files unavailable'; });
+  } else $('stationCache').textContent = 'Use HTTPS for offline mode';
+
   // ---------- persisted settings + counters ----------
   const store = Object.assign(
     { checked: 0, caught: 0, provider: 'auto', forceOffline: false, costPerError: 1000, packer: 'P-01' },
@@ -296,7 +302,7 @@
       $('provider').value=options.includes(selected) ? selected : store.provider;
     } catch { /* Automatic still falls back to device OCR. */ }
   }
-  loadReaders();
+  if (navigator.onLine) loadReaders();
   window.addEventListener('online',loadReaders);
   function openSettings() {
     $('provider').value = store.provider;

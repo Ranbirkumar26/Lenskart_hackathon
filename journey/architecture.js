@@ -21,7 +21,7 @@ function system() {
   return '<div class="services">'+services.map(([name,state])=>'<div><small>'+name+'</small><b>'+esc(health?state||'Unknown':'Unavailable')+'</b></div>').join('')+'</div>'+
     '<p>The phone makes each release decision. Events and typed questions take separate paths through the server.</p>'+
     lane('Device / Offline first','Browser · Service worker',[
-      node('AUDIO','Spoken steps','Bundled English, Hindi and Kannada cues play on the device.'),
+      node('AUDIO','Spoken steps','78 offline cues. Kokoro for English and Indic Tiny TTS for Hindi and Kannada. The phone plays saved clips.'),
       node('CAPTURE','Camera or keyboard','Barcode scanner, jsQR and manual entry.'),
       node('OPTIONAL','Printed tag OCR','Small character classifier, then Tesseract if uncertain. Staff confirm drafts.'),
       node('RULES','Order state','Match IDs and gate dispatch, receipt and pickup.'),

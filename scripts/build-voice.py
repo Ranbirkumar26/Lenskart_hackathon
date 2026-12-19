@@ -1,54 +1,97 @@
-"""Generate the offline instruction tracks with espeakng-loader and ffmpeg."""
-import ctypes as c
+"""Render the three offline cue tracks locally. See docs/speech.md for setup."""
+import argparse
 import json
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
-from espeakng_loader import get_data_path, load_library
+import numpy as np
+import onnxruntime as ort
+import pyloudnorm as pyln
+from kokoro_onnx import Kokoro
 
-voice = Path(__file__).resolve().parents[1] / 'voice'
-engine = load_library()
-rate = engine.espeak_Initialize(2, 0, bytes(Path(get_data_path()).parent), 0)
-if rate <= 0:
-    raise RuntimeError('Unable to initialize eSpeak NG')
-
-# All offsets and gaps are counts of whole 16-bit samples, including at 22050 Hz.
-samples = bytearray()
-width = c.sizeof(c.c_int16)
-
-
-@c.CFUNCTYPE(c.c_int, c.c_void_p, c.c_int, c.c_void_p)
-def collect(data, count, _events):
-    if data:
-        samples.extend(c.string_at(data, count * width))
-    return 0
+VOICE = Path(__file__).resolve().parents[1] / "voice"
+RATE = 24000
+METER = pyln.Meter(RATE)
+GAP = np.zeros(RATE // 4, dtype="<f4")
 
 
-engine.espeak_SetSynthCallback(collect)
+def english(root):
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 2
+    session = ort.InferenceSession(str(root / "model.onnx"), options, providers=["CPUExecutionProvider"])
+    model = Kokoro.from_session(session, str(root / "voices.bin"))
+
+    def speak(_key, text):
+        audio, rate = model.create(text, voice="af_heart", speed=1.0, lang="en-us")
+        if rate != RATE:
+            raise ValueError("Unexpected Kokoro sample rate")
+        return audio
+
+    return speak
 
 
-def speak(text, lang):
-    samples.clear()
-    if engine.espeak_SetVoiceByName(lang.encode()) or engine.espeak_SetParameter(1, 151, 0):
-        raise RuntimeError(f'Missing speech settings for {lang}')
-    buf = c.create_string_buffer(text.encode())
-    if engine.espeak_Synth(buf, c.c_size_t(len(buf)), 0, 1, 0, 1, None, None) or len(samples) < rate:
-        raise RuntimeError(f'Unable to speak {text}')
-    return samples
+def indic(folder, voice):
+    from indic_tiny_tts import TinyTTSOnnx
+    model = TinyTTSOnnx(folder, threads=1)
+    if model.sample_rate != RATE:
+        raise ValueError("Unexpected Indic sample rate")
+    # Reproduce the takes selected in transcript checks, especially left and right.
+    seeds = {
+        "hi": {"badLeft": 7, "frame": 1, "held": 25},
+        "kn": {"order": 1, "right": 1, "badLens": 7, "held": 1, "invalid": 7},
+    }[model.lang]
+    return lambda key, text: model.synthesize(text, voice=voice, seed=seeds.get(key, 42))
 
 
-prompts = json.loads((voice / 'prompts.json').read_text(encoding='utf8'))
-times = {}
-for index, language in enumerate(('en', 'hi', 'kn')):
-    raw = bytearray()
-    times[language] = {}
+def master(audio):
+    # Preserve quiet consonants and leave room for differences in MP3 decoder delay.
+    active = np.flatnonzero(np.abs(audio) > 0.001)
+    if not active.size or not np.isfinite(audio).all():
+        raise ValueError("Invalid or silent clip")
+    clip = audio[max(0, active[0] - RATE // 12):active[-1] + RATE // 8].astype(float)
+    level = METER.integrated_loudness(clip)
+    if not np.isfinite(level) or len(clip) < RATE // 2:
+        raise ValueError("Missing speech")
+    clip *= 10 ** ((-18 - level) / 20)
+    # Limit occasional peaks without compressing the rest of the phrase.
+    high = np.abs(clip) > 0.65
+    clip[high] = np.sign(clip[high]) * (0.65 + 0.18 * np.tanh((np.abs(clip[high]) - 0.65) / 0.18))
+    return np.pad(clip, (RATE // 16, RATE // 10)).astype("<f4")
+
+
+def render(prompts, index, speak, target):
+    times, parts, cursor = {}, [], 0
     for key, lines in prompts.items():
-        clip = speak(lines[index], language)
-        times[language][key] = [round((n // width) / rate, 5) for n in (len(raw), len(clip))]
-        raw.extend(clip)
-        raw.extend(bytes((rate // 4) * width))
-    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 's16' + ('le' if sys.byteorder == 'little' else 'be'),
-                    '-ar', str(rate), '-ac', '1', '-i', '-', '-b:a', '48k', voice / (language + '.mp3')],
-                   input=raw, check=True)
-(voice / 'timing.json').write_text(json.dumps(times, separators=(',', ':')) + '\n')
+        clip = master(speak(key, lines[index]))
+        times[key] = [round(n / RATE, 6) for n in (cursor, len(clip))]
+        parts.extend((clip, GAP))
+        cursor += len(clip) + len(GAP)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "f32le", "-ar", str(RATE),
+                    "-ac", "1", "-i", "-", "-c:a", "libmp3lame", "-b:a", "80k", target],
+                   input=np.concatenate(parts).tobytes(), check=True)
+    print(f"{target.name}  {len(times)} cues  {cursor/RATE:.2f} seconds", flush=True)
+    return times
+
+
+def build(root):
+    sys.path.insert(0, str(root / "hindi"))
+    prompts = json.loads((VOICE / "prompts.json").read_text(encoding="utf8"))
+    # Finish every language before replacing any published audio or its timing map.
+    with TemporaryDirectory(dir=VOICE) as tmp:
+        out = Path(tmp)
+        times = {
+            "en": render(prompts, 0, english(root), out / "en.mp3"),
+            "hi": render(prompts, 1, indic(root / "hindi", "female"), out / "hi.mp3"),
+            "kn": render(prompts, 2, indic(root / "kannada", "male"), out / "kn.mp3"),
+        }
+        (out / "timing.json").write_text(json.dumps(times, separators=(",", ":")) + "\n")
+        for path in out.iterdir():
+            path.replace(VOICE / path.name)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model_dir", type=Path)
+    build(parser.parse_args().model_dir.resolve())

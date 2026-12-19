@@ -111,3 +111,10 @@ test('API rejects malformed payloads, scopes shipments and deduplicates retries'
   assert.equal((await submit({key,events})).result.events.length,events.length);
   assert.deepEqual((await submit({key:crypto.randomUUID(),events:[]})).result.events,[]);
 });
+
+test('the store guide still loads on demand and escalates medical questions without model calls',async()=>{
+  const response=await submit({question:'My lenses cause headaches'});
+  assert.equal(response.code,200);
+  assert.equal(response.result.source,'escalation');
+  assert.deepEqual(response.result.attempts,[]);
+});

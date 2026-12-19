@@ -1,7 +1,5 @@
 import { body, send, runGraph } from '../lib/http.js';
 import { sb } from '../lib/db.js';
-import { preferredRoute } from '../lib/providers.js';
-import { storeGraph } from '../lib/storeGraph.js';
 import { stages, uuid, eventTitles } from '../journey/order.js';
 
 // A random shipment key scopes each synthetic demo log. No order or product data is synced.
@@ -18,6 +16,10 @@ export default async function handler(req,res) {
     const {key,events,question,provider} = await body(req);
     if (typeof question === 'string') {
       if (!question.trim() || question.length > 300) return send(res,400,{error:'Use 1 to 300 characters'});
+      // Reconnecting devices can flush scan events without loading the model clients.
+      const [{ preferredRoute }, { storeGraph }] = await Promise.all([
+        import('../lib/providers.js'), import('../lib/storeGraph.js')
+      ]);
       const {out,runId} = await runGraph(storeGraph, {
         question:question.trim(), preference:preferredRoute(provider)
       }, ['store-guide']);

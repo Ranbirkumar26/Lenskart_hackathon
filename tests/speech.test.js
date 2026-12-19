@@ -45,12 +45,18 @@ test('Polly keeps text literal and never speaks Kannada in the wrong language',a
 test('each cue has translated captions and separate offline audio segments',()=>{
   const read=name=>JSON.parse(readFileSync(new URL('../voice/'+name+'.json',import.meta.url)));
   const prompts=read('prompts'),times=read('timing');
+  assert.equal(Object.keys(prompts).length,26);
+  assert.deepEqual(Object.keys(times),['en','hi','kn']);
   for(const [index,lang] of ['en','hi','kn'].entries()){
+    assert.deepEqual(Object.keys(times[lang]),Object.keys(prompts));
     let end=0;
     for (const [key,text] of Object.entries(prompts)) {
-      assert.ok(text[index].length);
+      assert.equal(text.length,3);
+      assert.match(text[index], [/[A-Za-z]/,/\p{Script=Devanagari}/u,/\p{Script=Kannada}/u][index]);
       const [offset,len]=times[lang][key];
+      assert.ok(Number.isFinite(offset) && Number.isFinite(len));
       assert.ok(offset>=end && len>0.5);
+      if(end) assert.ok(offset-end >= 0.249);
       end=offset+len;
     }
   }

@@ -17,7 +17,7 @@ const defaultStore = 'BLR-04';
 const station = () => read('station') || defaultStore;
 let ready = false;
 function connection() {
-  $('connection').textContent = (navigator.onLine ? 'Online' : 'Offline') + ' · ' + (ready ? 'Saved on device' : 'Cache pending');
+  $('connection').textContent = (navigator.onLine ? 'Online' : 'Offline') + ' · ' + (ready ? 'Saved on device · 3 voices' : 'Cache pending');
 }
 connection();
 if ('serviceWorker' in navigator) {

@@ -2,6 +2,8 @@
 import os
 import shutil
 from urllib.parse import urlsplit
+from pathlib import Path
+import json
 from playwright.sync_api import sync_playwright, expect
 
 url = os.getenv("DEMO_URL", "http://localhost:3000/journey/index.html")
@@ -41,32 +43,41 @@ def played(page, lang, key):
 
 with sync_playwright() as playwright:
     b = playwright.chromium.launch(executable_path=shutil.which('chromium'))
-    page = b.new_page(viewport={"width":360,"height":780})
+    viewport = {"width":int(os.getenv("VOICE_WIDTH", "360")), "height":780}
+    page = b.new_page(viewport=viewport)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.add_init_script(probe)
+    requests = []
+    def observe(tab):
+        tab.on("request", lambda r: requests.append(r.url) if "/api/" in r.url and r.method == "POST" else None)
+    observe(page)
     page.goto(url)
-    expect(page.locator("#connection")).to_contain_text('Saved on device',timeout=80000)
+    expect(page.locator("#connection")).to_contain_text('Saved on device · 3 voices',timeout=80000)
     page.context.set_offline(True)
     page.reload()
     times, prompts = page.evaluate("""async()=>Promise.all(['timing','prompts'].map(
         name=>fetch('/voice/'+name+'.json').then(r=>r.json())))""")
+    voice = Path(__file__).resolve().parents[1] / 'voice'
+    assert times == json.loads((voice / 'timing.json').read_text())
+    assert prompts == json.loads((voice / 'prompts.json').read_text(encoding='utf8'))
     failures = page.evaluate("""async times=>{
       const issues=[];
-      const decoder=new OfflineAudioContext(1,1,22050);
+      const decoder=new OfflineAudioContext(1,1,24000);
       for(const [lang,segments] of Object.entries(times)){
         const bytes=await (await fetch('/voice/'+lang+'.mp3')).arrayBuffer();
         const buffer=await decoder.decodeAudioData(bytes);
         const samples=buffer.getChannelData(0);
         for(const [key,[offset,duration]] of Object.entries(segments)){
           const first=Math.round(offset*buffer.sampleRate), last=Math.round((offset+duration)*buffer.sampleRate);
+          if(first < 0 || last > samples.length) issues.push([lang,key,"out of range"]);
           let energy=0,clipped=0;
           for(let i=first;i<last;i++){
             energy+=samples[i]**2;
             if(Math.abs(samples[i])>=0.99)clipped++;
           }
           const rms=Math.sqrt(energy/(last-first));
-          if(!(rms>0.02 && rms<0.25) || clipped/(last-first)>0.001)issues.push([lang,key,rms,clipped]);
+          if(!(rms>0.04 && rms<0.22) || clipped)issues.push([lang,key,rms,clipped]);
         }
       }
       return issues;
@@ -76,8 +87,17 @@ with sync_playwright() as playwright:
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.click('.cue button')
     played(page,'en','order')
+    for lang in ['en','hi','kn']:
+        page.select_option('.cue select',lang)
+        for key in prompts:
+            page.evaluate('key=>window.instructions.say(key)',key)
+            page.click('.cue button')
+            played(page,lang,key)
+    assert page.evaluate('starts.length') == 79
+    print('All 78 offline Listen actions matched the language, segment and caption')
+    page.evaluate("window.instructions.say('order')")
     page.check('.cue input')
-    for lang in ['hi','kn']:
+    for lang in ['en','hi','kn']:
         page.select_option('.cue select',lang)
         played(page,lang,'order')
         order = page.input_value('[name=id]')
@@ -110,10 +130,19 @@ with sync_playwright() as playwright:
     page.reload()
     expect(page.locator('.cue select')).to_have_value('kn')
     expect(page.locator('.cue input')).to_be_checked()
-    page.context.set_offline(False)
+    # A new profile must also work when the original packing station is the first visit.
+    page.close()
+    page = b.new_page(viewport=viewport)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.add_init_script(probe)
+    observe(page)
     page.goto(base)
+    expect(page.locator('#stationCache')).to_have_text('Saved on device · 3 voices',timeout=80000)
+    page.context.set_offline(True)
+    page.reload()
     expect(page.locator('#instrTitle')).to_have_text('No camera')
-    for lang in ['hi','kn']:
+    page.check('.cue:visible input')
+    for lang in ['en','hi','kn']:
         page.select_option('.cue:visible select',lang)
         for code,key in [('ORD-1042','frame'),('FRM-E14567-BLK','lens'),
                          ('LNS-BLU-175','badLens'),('LNS-BLU-125','pack')]:
@@ -124,4 +153,15 @@ with sync_playwright() as playwright:
             if key in ('badLens','pack'):
                 page.click('#ovBtn')
         print(lang,'packing station scan, hold and pass passed')
+    # The station's root worker must not mask the more specific journey worker.
+    page.context.set_offline(False)
+    page.goto(url)
+    expect(page.locator('#connection')).to_contain_text('Saved on device · 3 voices',timeout=80000)
+    page.context.set_offline(True)
+    page.reload()
+    expect(page.locator('.cue select')).to_have_value('kn')
+    page.click('.cue button')
+    played(page,'kn','order')
+    assert not requests, requests
     assert not errors, errors
+    print('Station to journey offline reload passed with no API writes or cloud speech calls')
