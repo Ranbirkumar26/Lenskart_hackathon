@@ -53,8 +53,3 @@ python tests/qr_batch.py
 
 The tests use generated labels, simulated camera input and isolated browser sessions. The app compares identifiers. It cannot measure optical power, authenticate a customer or verify the authenticity of an unsigned QR. Staff must check actual store policy before making any price, warranty or service commitment.
 
-## Development history
-
-This repository includes an earlier Packing Check prototype. The [original run log](docs/demo-run/demo-run.md) records a demonstration on 17 December 2026. The original station, its screenshots and the early architecture and scale plans predate 19 December. On 19 December the project added the factory-to-store workflow, offline SKU reader, multilingual cues, order-aware store guidance, shared activity and shipment architecture views.
-
-The application files in this submission match the production source at commit `ff609511e1133557cf43e339b928abb4105449d6`. The submission repository retains its own Git history and historical documentation.
