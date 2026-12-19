@@ -25,9 +25,12 @@ export function evidence(data){
   const {state,misses,held,misrouted}=data;
   if(!Object.hasOwn(states,state)||!Array.isArray(misses)||misses.length!==3||
       ![...misses,held,misrouted].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=999999))throw Error('Invalid shipment summary');
+  const dispatched=['packed','received','completed'].includes(state);
   return {id:'J1',ref:'Shipment '+id,kind:'shipment',text:JSON.stringify({
     order:id,destination:store,frame,leftPacket:left,rightPacket:right,lensType:type,
     status:states[state][0],blockedAttempts:{frame:misses[0],left:misses[1],right:misses[2]},
+    allThreeLabelsMatched:dispatched,
+    correctedBeforeDispatch:dispatched?stages.filter((k,n)=>misses[n]>0):[],
     wrongStoreScans:misrouted,pickupBlocks:held
   })};
 }
@@ -53,7 +56,8 @@ export function orderAnswer(run,question,lang){
   if(/mistake|correction|corrected|error|wrong|problem|issue|history|galat|galti|gadbad|tappu|thappu|गलत|गलती|दिक्कत|ತಪ್ಪು|ಸಮಸ್ಯೆ/.test(q) && (reference||!/what if|what to do|should i|how to|kya kar|madbeku|meaning|means|happens if/.test(q)) || reference&&/block|ruka|roka|रोका|ನಿಲ್ಲಿ/.test(q)){
     if(['received','completed','packed'].includes(state)){
       const result=advise({...run,misses:Object.fromEntries(stages.map((k,n)=>[k,misses[n]]))},'history',lang);
-      return {answer:result.text,citations:[{ref:'Shipment '+id}],local:true};
+      const includeStatus=/pickup|handover|status|delivered|collected|स्थिति|ಸ್ಥಿತಿ/.test(q);
+      return {answer:(includeStatus?status+'. ':'')+result.text,citations:[{ref:'Shipment '+id}],local:true};
     }
     const total=misses.reduce((a,b)=>a+b,0);
     return say(status+'. Blocked scans '+total+'.',status+'। गलत स्कैन '+total+'।',status+'. ತಪ್ಪು ಸ್ಕ್ಯಾನ್ '+total+'.');

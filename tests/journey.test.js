@@ -67,7 +67,7 @@ test('original desk can receive a packed order and conflicting local packages fa
   assert.throws(()=>receive(start(order),conflict,'S3'));
 });
 
-test('a second station can replay a log twice without inflating counts', () => {
+test('a second station can replay a log twice without inflating counts', async () => {
   const desk = start(order), factory = start(order);
   check(factory,'wrong');
   stages.forEach(s=>check(factory,order[s]));
@@ -76,6 +76,8 @@ test('a second station can replay a log twice without inflating counts', () => {
   for (let n=0;n<2;n++) reconcile(desk,[...factory.events,...other.events]);
   assert.equal(desk.events.length,7);
   assert.equal(desk.misses.frame,1);
+  const {snapshot,evidence}=await import('../journey/questions.js');
+  assert.deepEqual(JSON.parse(evidence(snapshot(desk)).text).correctedBeforeDispatch,['frame']);
   assert.equal(desk.package,factory.package);
   assert.equal(desk.done,true);
 });
@@ -140,6 +142,8 @@ test('the original laptop can receive a compact camera QR after a partial sync',
   assert.throws(()=>decode(qr,false));
   assert.ok(receive(desk,qr,o.store).ok);
   assert.equal(desk.misses.frame,1);
+  const {snapshot,evidence}=await import('../journey/questions.js');
+  assert.deepEqual(JSON.parse(evidence(snapshot(desk)).text).correctedBeforeDispatch,['frame']);
   assert.equal(desk.package,phone.package);
   assert.throws(()=>receive(desk,qr.replace('LK$TEST','LK$OTHER'),o.store));
 });
