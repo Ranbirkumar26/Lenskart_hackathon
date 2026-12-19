@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BedrockRuntimeClient } from '@aws-sdk/client-bedrock-runtime';
+import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import { generate, generateJson } from '../lib/llm.js';
 import { plan, preferredRoute } from '../lib/providers.js';
 import { storeGraph } from '../lib/storeGraph.js';
@@ -24,16 +24,20 @@ test('only enabled routes are selected and local preference never leaves the ser
   assert.equal(preferredRoute('constructor'),'auto');
   assert.equal(readerOf({source:'AI (bedrock)'}),'Bedrock Claude');
 });
-test('Converse sends a real image block and extracts text only',async t=>{
+test('InvokeModel carries a Claude base64 image and extracts only text blocks',async t=>{
   process.env.BEDROCK_CLAUDE_MODEL_ID='test-claude';
   const send=t.mock.method(BedrockRuntimeClient.prototype,'send', async ()=>({
-    output:{message:{content:[{text:'FRM-123'}]}}
+    body:new TextEncoder().encode(JSON.stringify({content:[{type:'text',text:'FRM-123'}]}))
   }));
   const result=await generate({prompt:'Read',imageDataUrl:'data:image/png;base64,SGk='});
   assert.equal(result.text,'FRM-123');
   const req=send.mock.calls[0].arguments[0].input;
   assert.equal(req.modelId,'test-claude');
-  assert.equal(req.messages[0].content[1].image.source.bytes.toString(),'Hi');
+  assert.ok(send.mock.calls[0].arguments[0] instanceof InvokeModelCommand);
+  const msg=JSON.parse(req.body);
+  assert.equal(msg.anthropic_version,'bedrock-2023-05-31');
+  assert.deepEqual(msg.messages[0].content[0].source,{type:'base64',media_type:'image/png',data:'SGk='});
+  assert.equal(msg.messages[0].content[1].text,'Read');
 });
 test('a bad Claude response falls back to GPT on Bedrock', async t=>{
   process.env.BEDROCK_CLAUDE_MODEL_ID='test-claude';

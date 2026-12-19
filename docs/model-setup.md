@@ -16,6 +16,8 @@ Both inference profiles below answered a short store topic request through Bedro
 | BEDROCK_CLAUDE_MODEL_ID | us.anthropic.claude-haiku-4-5-20251001-v1:0 |
 | BEDROCK_GPT_MODEL_ID | us.openai.gpt-5.4 |
 
+Claude image requests use Bedrock InvokeModel with the native Messages format. Text routes use Converse. A live test sent a synthetic label using the app-generated InvokeModel request through AWS Core. Replaying the live response in the packing graph read LNS-BLU-175 and blocked order ORD-1042, which required LNS-BLU-125. This exercised the payload and decision logic separately from Vercel authentication.
+
 The AWS SDK uses its default credential chain. Prefer a workload role with limited Bedrock invocation permissions. Where temporary credentials are needed, configure AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_SESSION_TOKEN together in the server secret settings. Renew before expiration. Inference profiles require access to the profile and the destination model resources. No AWS credentials are copied from chat connections to the app.
 
 Automatic routing tries Bedrock Claude, Bedrock GPT, direct Claude, direct GPT and finally the optional local topic service. Only configured routes are attempted. A preference moves a route to the front. Local CPU and local rules selections stay local. Store topic selection limits each request to 3.5 seconds within an 8.2 second budget. The original packing station uses Claude via Bedrock, direct Claude or direct GPT for vision. Its help graph uses configured cloud routes. The original audio endpoints and embeddings have separate provider requirements.
