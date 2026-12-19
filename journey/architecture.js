@@ -54,7 +54,7 @@ function agents() {
     <details open><summary>Routing and limits</summary><p>Choose a preferred route under Store, then Model routing. The topic router allows up to 3.5 seconds per attempt within an 8.2 second budget. Shortcuts use no model.</p></details>
     <details><summary>OCR and human review</summary><p>The SKU reader proposes drafts at a minimum character score of 0.75. Lower scores use Tesseract. Both require a person to confirm. No OCR score authorizes dispatch.</p></details>
     <details><summary>Original packing station</summary><p>The separate station runs a LangGraph flow for intake, optional cloud vision, deterministic matching, evaluation and logging. Low-confidence reads go to supervisor review.</p><a class="button plain" href="../index.html">Open packing station</a></details>
-    <details><summary>Original help bot</summary><p>The help graph retrieves SOPs and check logs, drafts a response, grades its support and translates or declines. These runs are separate from this shipment guide.</p><a class="button plain" href="../help.html">Open help bot</a></details>
+    <details><summary>Original help bot</summary><p>English, Hindi and Kannada questions can use Roman letters or native script. The help graph normalizes the question for English SOP and check log search, grades the draft, then displays and reads the verified answer in the selected language. These runs are separate from this shipment guide.</p><a class="button plain" href="../help.html">Open help bot</a></details>
     </section></div>`;
 }
 const tabs=[...document.querySelectorAll('nav a')].map(a=>a.hash.slice(1));

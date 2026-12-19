@@ -1,6 +1,12 @@
 # Speech for packing and store staff
 
-The station and Saathi share a spoken-language selector. Choose English, Hindi or Kannada, then Listen for a single cue or Auto after scan for subsequent steps. The cue summarizes the action. Check the screen for the actual order ID, item codes and mismatch details. The store guide's Reply language controls answers separately. An installed voice may be required for dynamic replies.
+The station and Saathi share a spoken-language selector. Choose English, Hindi or Kannada, then Listen for a single cue or Auto after scan for subsequent steps. The cue summarizes the action. Check the screen for the actual order ID, item codes and mismatch details. The store guide's Reply language controls answers separately. The language selector for Staff Q&A controls the response, independent of the input script.
+
+## Spoken answers
+
+Ask a question in English, Hindi or Kannada, including Hindi and Kannada written with English letters. The packing assistant normalizes the question for English document search and checks order references before retrieval. For example, try `laal screen aaye to kya karu` or `kempu screen bandre enu madbeku`. Both ask what to do when the red screen appears.
+
+Typed answers play automatically where supported. Tap **Read aloud** or **Tap to play** if the browser needs a gesture. Both assistants prefer a matching system voice. If none is available, the online fallback generates a WAV on the server using [eSpeak NG via Echogarden](https://www.npmjs.com/package/@echogarden/espeak-ng-emscripten) (GPL-3.0). It uses no paid speech API and sounds different from the bundled instructions. Document search and server speech require a connection. Store guide shortcuts work offline, with speech when an offline device voice is available.
 
 ## Offline instructions
 
@@ -34,7 +40,7 @@ After editing prompts, regenerate all tracks, commit them with their timing map 
 
 Set `SPEECH_ROLE_ARN` for a Vercel OIDC role trusted by the intended preview environment, and `SPEECH_REGION` for its AWS region (default ap-south-1). Enable synthesis only when approved and deploy again. Leave these settings unset to keep AWS speech off.
 
-* `SPEECH_POLLY=1` requires `polly:SynthesizeSpeech`. Staff Q&A uses the Kajal neural voice for English and Hindi. Kannada uses device speech. The fixed instructions never call Polly.
+* `SPEECH_POLLY=1` requires `polly:SynthesizeSpeech`. The optional Polly endpoint uses the Kajal neural voice for English and Hindi. The staff interfaces request the device fallback separately. The fixed instructions never call Polly.
 * Scope the action to the chosen region. Keep preview access protection on. Protect the endpoints with staff authentication and spending controls before exposing them publicly.
 * The original direct OpenAI and Gemini speech paths are separate optional integrations. See `/api/health` for configured speech services.
 

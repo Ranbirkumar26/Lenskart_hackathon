@@ -134,15 +134,28 @@ test('Romanized Hindi and Kannada are normalized before SOP retrieval independen
     ['kempu screen bandre enu madbeku','kn','ಸರಿಯಾದ ವಸ್ತುವನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.'],
     ['laal screen pe kya karna hai','kn','ಸರಿಯಾದ ವಸ್ತುವನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.']
   ]){
-    const calls=['What should I do on a red STOP screen?', '{"answer":"Scan the correct item.","citations":["S1"]}', '{"supported":true}',reply];
+    const calls=['{"answer":"Scan the correct item.","citations":["[S1]"]}', '{"supported":true}',reply];
     const mock=t.mock.method(BedrockRuntimeClient.prototype,'send',async()=>({
       output:{message:{content:[{text:calls.shift()}]}}
     }));
     const r=await askGraph.invoke({question,lang,provider:'auto'});
     mock.mock.restore();
     assert.equal(r.answer,reply);
+    assert.equal(calls.length,0);
     assert.match(r.qEnglish,/red STOP/);
     assert.ok(r.sources.some(x=>x.ref==='SOP-02'));
     assert.ok(r.grounded);
   }
+});
+
+test('mixed questions preserve SKUs, order IDs, powers and context',async()=>{
+  const {prepareQuestion,keepsValues}=await import('../lib/question.js');
+  assert.equal(prepareQuestion('barcode scan nahi ho raha hai kya karu').english,
+    'What should I do if a barcode or QR label will not scan?');
+  assert.equal(prepareQuestion('ORD-1043 laal screen pe kyu ruka').english,undefined);
+  assert.equal(prepareQuestion('red screen after an update on my laptop').english,undefined);
+  assert.ok(keepsValues('ORD-1043 pe ADD +2.00','ADD +2.00 on ORD-1043'));
+  assert.ok(!keepsValues('ORD-1043','ORD-1044'));
+  assert.ok(!keepsValues('LNS-PRG-200','LNS-PRG-201'));
+  assert.ok(!keepsValues('ADD +2.00','ADD -2.00'));
 });

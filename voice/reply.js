@@ -1,14 +1,21 @@
 // Bind each dynamic answer to its own output language, including replays.
 (() => {
-  let version=0, audio, url;
+  let version=0, audio, url, retryButton;
   function stop(){
     version++;
     window.speechSynthesis?.cancel();
     audio?.pause();
     if(url) URL.revokeObjectURL(url);
-    url=audio=null;
+    url=audio=retryButton=null;
   }
   async function play(text,lang,button){
+    // Some phones require a fresh tap after the network request. Replay the
+    // prepared audio immediately inside that gesture instead of fetching again.
+    if(button===retryButton && audio){
+      try {await audio.play();button.textContent='Read aloud';}
+      catch {stop();button.textContent='Audio unavailable';}
+      return;
+    }
     stop();
     const id=version;
     button.textContent='Read aloud';
@@ -29,7 +36,9 @@
         audio.onended=()=>{if(id===version)stop();};
         await audio.play();
       }catch{
-        if(id===version){stop();button.textContent=navigator.onLine?'Tap to play again':'Connect for audio';}
+        if(id!==version)return;
+        if(audio){retryButton=button;button.textContent='Tap to play';}
+        else button.textContent=navigator.onLine?'Retry audio':'Connect for audio';
       }
     }
     if(!voice)return fallback();
