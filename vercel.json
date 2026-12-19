@@ -1,4 +1,5 @@
 {
+  "functions": { "api/tts.js": { "includeFiles": "node_modules/@echogarden/espeak-ng-emscripten/espeak-ng.data" } },
   "rewrites": [
     { "source": "/api/check", "destination": "/api/station?stationRoute=check" },
     { "source": "/api/review", "destination": "/api/station?stationRoute=review" },

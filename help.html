@@ -25,6 +25,7 @@
   .q::before{content:"Q  ";font:700 13px var(--mono);color:var(--ink)}
   .a{font-size:19px;line-height:1.45}
   .a.refused{color:var(--hold)}
+  .bubble button{margin-top:8px;background:var(--ocean);color:var(--ink);font:600 15px var(--body);padding:9px 14px;border:0;border-radius:8px;cursor:pointer}
   .meta{font:500 12px/1.6 var(--mono);color:var(--muted);margin-top:8px}
   .chip{display:inline-block;border:1px solid var(--ink);padding:0 6px;margin:2px 4px 0 0;color:var(--ink)}
 </style>
@@ -39,13 +40,14 @@
   <button data-l="en">English</button><button data-l="hi">हिन्दी</button><button data-l="kn">ಕನ್ನಡ</button>
 </div>
 
-<p class="hint" id="hint">Type a question or choose a suggestion. Answers can play aloud when a voice is available.</p>
+<p class="hint" id="hint">Type English, Hindi or Kannada using English letters or native script. Choose the language for the answer and audio.</p>
 
 <div class="ask"><input id="q" aria-label="Question" placeholder="Type your question" maxlength="500"><button id="send">Ask</button></div>
 <div class="suggest" id="suggest"></div>
 
 <div id="log"></div>
 
+<script src="/voice/reply.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -57,8 +59,9 @@ const SUGGEST = {
   hi: ['ऑर्डर 1043 क्यों रोका गया?', 'लाल स्क्रीन आने पर क्या करूँ?'],
   kn: ['ಆರ್ಡರ್ 1043 ಏಕೆ ನಿಲ್ಲಿಸಲಾಯಿತು?', 'ಕೆಂಪು ಸ್ಕ್ರೀನ್ ಬಂದರೆ ಏನು ಮಾಡಬೇಕು?'],
 };
-const BCP = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' };
+let request=0;
 function setLang(l){
+  request++; replyAudio.stop();
   lang = l; localStorage.setItem('packcheck.lang', l);
   document.querySelectorAll('#langs button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
   $('suggest').innerHTML = SUGGEST[l].map(s => `<button>${esc(s)}</button>`).join('');
@@ -69,25 +72,10 @@ setLang(lang);
 
 function add(html, cls){ const d=document.createElement('div'); d.className='bubble '+cls; d.innerHTML=html; $('log').prepend(d); return d; }
 
-async function speakText(text){
-  try {
-    const {speech}=await fetch('/api/health',{cache:'no-store'}).then(r=>r.json());
-    const synthesis=speech?.synthesis;
-    if(!synthesis || (lang==='kn' && synthesis==='amazon-polly'))throw Error('Device voice');
-    const r = await fetch('/api/tts', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text, lang, provider }) });
-    if (!r.ok) throw new Error('tts ' + r.status);
-    const url = URL.createObjectURL(await r.blob());
-    const audio = new Audio(url);
-    audio.onended=audio.onerror=()=>URL.revokeObjectURL(url);
-    try{await audio.play();return;}catch(err){URL.revokeObjectURL(url);throw err;}
-  } catch (e) {
-    // Fallback: the phone's own voice (quality varies by language and phone).
-    try { const u = new SpeechSynthesisUtterance(text); u.lang = BCP[lang]; speechSynthesis.speak(u); } catch (e2) {}
-  }
-}
-
 async function ask(question){
   if (!question.trim()) return;
+  const id=++request, language=lang;
+  replyAudio.stop();
   add(esc(question), 'q');
   const pending = add('<span class="meta">Looking through the SOPs and the check log</span>', 'a');
   try {
@@ -100,7 +88,12 @@ async function ask(question){
       (j.citations || []).map(c => `<span class="chip">${esc(c.ref)}</span>`).join('') +
       (j.searchedWith && !j.refused ? `<br>SOPs searched with ${esc({ elasticsearch: 'Elasticsearch', supabase: 'Postgres (pgvector)', keyword: 'keyword fallback' }[j.searchedWith] || j.searchedWith)}` : '') +
       (j.trace ? `<br>LangSmith run ${esc(j.trace.runId.slice(0,8))} in ${esc(j.trace.project)}` : '') + '</div>';
-    speakText(j.answer);
+    pending.lang=language;
+    const replay=document.createElement('button');
+    replay.textContent='Read aloud';
+    replay.onclick=()=>replyAudio.play(j.answer,language,replay);
+    pending.append(replay);
+    if (id===request) replay.onclick();
   } catch (e) {
     pending.className = 'bubble a refused';
     pending.textContent = 'The help bot can\'t reach the server. Follow the station screen, or ask your supervisor.';

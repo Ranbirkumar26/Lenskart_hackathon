@@ -2,15 +2,15 @@ import { stages, types } from './order.js';
 
 export const languages = ['en','hi','kn'];
 const topics = {
-  policy: /price|cost|expensive|discount|money|warrant|guarantee|cover|keemat|meh[ae]ng|daam|कीमत|वारंटी|महंगा|दाम|ಬೆಲೆ|ವಾರಂಟಿ/i,
-  service: /repair|return|exchange|broke|refund|replace|damage|scratch|loose|fit\b|after.sale|kharab|toot|टूट|खराब|मरम्मत|वापस|ದುರಸ್ತಿ|ಹಿಂತಿರುಗಿ/i,
-  history: /factory|pack|mistake|wrong|issue|problem|history|block|corrected|happened|galat|galti|दिक्कत|गलत|फैक्ट्री|पैक|ಸಮಸ್ಯೆ|ತಪ್ಪು/i,
-  frame: /frame|model|फ्रेम|ಫ್ರೇಮ್/i,
-  lens: /lens|coating|glare|progressive|vision|लेंस|ಲೆನ್ಸ್/i
+  policy: /price|cost|expensive|discount|money|warrant|guarantee|cover|keemat|kimat|meh[ae]ng|mah[ae]ng|daam|paisa|kitna|kitne|bele|eshtu|dubari|riyayiti|rate\b|कीमत|वारंटी|महंगा|दाम|ಬೆಲೆ|ವಾರಂಟಿ/i,
+  service: /repair|return|exchange|broke|refund|replace|damage|scratch|loose|fit\b|after.sale|kharab|toot|tut gaya|[wv]a{1,2}pas|badal|marammat|murid|durasti|hintirug|riperi|टूट|खराब|मरम्मत|वापस|ದುರಸ್ತಿ|ಹಿಂತಿರುಗಿ/i,
+  history: /factory|pack|mistake|wrong|issue|problem|history|block|corrected|happened|galat|galti|galathi|gadbad|sahi hua|roka|ruka|tappu|thappu|tappag|thappag|samasy|sari maad|enaytu|enayithu|दिक्कत|गलत|फैक्ट्री|पैक|ಸಮಸ್ಯೆ|ತಪ್ಪು/i,
+  frame: /frame|chashm|chasm|kannadak|model|फ्रेम|ಫ್ರೇಮ್/i,
+  lens: /lens|shees|kaanch|gajina|coating|glare|progressive|vision|लेंस|ಲೆನ್ಸ್/i
 };
 export const intents = Object.keys(topics);
 export function classify(q) {
-  if (/diagnos|headache|pain|dizz|prescri|दर्द|चक्कर|ನೋವು/i.test(q)) return 'unknown';
+  if (/diagnos|headache|pain|dizz|prescri|dard|chakkar|jalan|novu|noovu|talenov|tale sut|दर्द|चक्कर|ನೋವು/i.test(q)) return 'unknown';
   return intents.find(k => topics[k].test(q));
 }
 const lens = [

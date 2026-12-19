@@ -118,3 +118,11 @@ test('the store guide still loads on demand and escalates medical questions with
   assert.equal(response.result.source,'escalation');
   assert.deepEqual(response.result.attempts,[]);
 });
+
+test('Roman-script store questions work across languages',()=>{
+  assert.equal(classify('chashme ki keemat kya hai'),'policy');
+  assert.equal(classify('idara bele eshtu'),'policy');
+  assert.equal(classify('chashma wapas karna hai'),'service');
+  assert.equal(classify('enadru tappu aagideya'),'history');
+  assert.equal(classify('lens se sir dard ho raha hai'),'unknown');
+});

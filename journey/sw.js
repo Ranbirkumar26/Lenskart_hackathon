@@ -1,7 +1,7 @@
 // Only cache the static files listed for this scope. Never cache API traffic.
 const station = self.registration.scope === self.location.origin + '/';
 const prefix = station ? 'saathi-station-' : 'saathi-journey-';
-const version = prefix + 'v13';
+const version = prefix + 'v14';
 const stationAssets = [
   '/index.html','/app.js','/match.js','/style.css',
   ...['barlow-condensed-latin-600','barlow-condensed-latin-700','barlow-condensed-latin-800',
@@ -15,7 +15,7 @@ const journeyAssets = [
 ];
 const assets = [
   ...(station ? stationAssets : journeyAssets),
-  ...['player.js','player.css','timing.json','prompts.json','en.mp3','hi.mp3','kn.mp3'].map(f=>'/voice/'+f),
+  ...['player.js','reply.js','player.css','timing.json','prompts.json','en.mp3','hi.mp3','kn.mp3'].map(f=>'/voice/'+f),
   '/palette.css','/data.js','/vendor/html5-qrcode.min.js','/vendor/tesseract.min.js',
   '/vendor/worker.min.js','/vendor/lang/eng.traineddata.gz',
   ...['','simd-','relaxedsimd-'].map(v => '/vendor/tess-core/tesseract-core-' + v + 'lstm.wasm.js'),

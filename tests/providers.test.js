@@ -125,3 +125,24 @@ test('Vercel needs AWS authentication as well as model IDs', t=>{
   assert.deepEqual(plan(),['bedrock','bedrock-gpt']);
   assert.deepEqual(plan('auto',true),['bedrock']);
 });
+
+test('Romanized Hindi and Kannada are normalized before SOP retrieval independently of reply language',async t=>{
+  process.env.BEDROCK_CLAUDE_MODEL_ID='test-claude';
+  const {askGraph}=await import('../lib/askGraph.js');
+  for (const [question,lang,reply] of [
+    ['laal screen aaye to kya karu','hi','सही सामान स्कैन करें।'],
+    ['kempu screen bandre enu madbeku','kn','ಸರಿಯಾದ ವಸ್ತುವನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.'],
+    ['laal screen pe kya karna hai','kn','ಸರಿಯಾದ ವಸ್ತುವನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.']
+  ]){
+    const calls=['What should I do on a red STOP screen?', '{"answer":"Scan the correct item.","citations":["S1"]}', '{"supported":true}',reply];
+    const mock=t.mock.method(BedrockRuntimeClient.prototype,'send',async()=>({
+      output:{message:{content:[{text:calls.shift()}]}}
+    }));
+    const r=await askGraph.invoke({question,lang,provider:'auto'});
+    mock.mock.restore();
+    assert.equal(r.answer,reply);
+    assert.match(r.qEnglish,/red STOP/);
+    assert.ok(r.sources.some(x=>x.ref==='SOP-02'));
+    assert.ok(r.grounded);
+  }
+});

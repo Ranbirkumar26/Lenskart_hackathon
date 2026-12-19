@@ -10,7 +10,7 @@ export default async function handler(req, res) {
     const b = await body(req);
     const question = String(b.question || '').trim().slice(0, 500);
     if (!question) return send(res, 400, { error: 'question required' });
-    const lang = LANGS[b.lang] ? b.lang : 'en';
+    const lang = Object.hasOwn(LANGS,b.lang) ? b.lang : 'en';
     const provider = preferredRoute(b.provider);
     const t0 = Date.now();
     const { out, runId } = await runGraph(askGraph, { question, lang, provider }, ['help-bot', lang]);

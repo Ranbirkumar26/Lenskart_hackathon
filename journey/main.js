@@ -227,7 +227,7 @@ function store() {
     <details><summary>Model routing</summary>
       <label>Preferred route<select id="modelRoute">${['auto','rules'].map(id=>`<option value="${id}">${routeName(id)}</option>`).join('')}</select></label>
       <small>Automatic tries available models when online. Local rules and guide shortcuts work on this device.</small></details>
-    <form id="ask"><div class="actions"><input aria-label="Question" id="question" placeholder="Was anything corrected?" required maxlength="300"><button>Ask</button></div></form>
+    <form id="ask"><div class="actions"><input aria-label="Question" id="question" placeholder="Ask in English, Hinglish or Kannada" required maxlength="300"><button>Ask</button></div></form>
     <div id="answer" class="notice" role="status"></div>
     <details><summary>Identify a frame label</summary><p>Scan or photograph the printed frame SKU to compare it with the order.</p><div class="actions"><button id="frameScan">Scan frame</button><button id="frameImage" class="plain">Read photo</button></div>
     <form id="frameCheck"><input id="frameCode" aria-label="Frame code" placeholder="Frame SKU" required><div class="actions"><button>Check frame</button></div></form><div class="notice" id="frameResult"></div></details>
@@ -280,29 +280,23 @@ function assistant(run) {
     last = intent; lastSource = route;
     const {text,source} = advise(run,intent,lang.value,window.CATALOG);
     answer.innerHTML = `<span lang="${lang.value}">${esc(text)}</span><small>${source} · ${run.order.id} · ${routeName(route)}</small>`;
-    if ('speechSynthesis' in window) {
-      const speak = document.createElement('button');
-      speak.textContent = 'Read aloud'; speak.className = 'plain';
-      speak.onclick = () => {
-        speechSynthesis.cancel();
-        window.instructions.stop();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = lang.value+'-IN';
-        utterance.onerror = e => {if (!['canceled','interrupted'].includes(e.error)) speak.textContent='Voice unavailable';};
-        speechSynthesis.speak(utterance);
-      };
-      answer.append(speak);
-    }
+    const language=lang.value;
+    const speak=document.createElement('button');
+    speak.textContent='Read aloud'; speak.className='plain';
+    speak.onclick=()=>{window.instructions.stop();window.replyAudio.play(text,language,speak);};
+    answer.append(speak);
+    return speak;
   }
   document.querySelectorAll('[data-topic]').forEach(btn => btn.onclick = () => {
     logRoute(run.order.key,'Store guide','guide');
     reply(btn.dataset.topic);
   });
-  lang.onchange = () => {write('lang',lang.value); if (last) reply(last,lastSource);};
+  lang.onchange = () => {window.replyAudio.stop();write('lang',lang.value); if (last) reply(last,lastSource);};
   $('ask').onsubmit = async e => {
     e.preventDefault();
     const question = $('question').value.trim();
     if (!question) return;
+    window.replyAudio.stop();
     const provider = modelRoute.value;
     const intent = classify(question);
     const id = ++request;
@@ -314,7 +308,7 @@ function assistant(run) {
       if (id !== request || !answer.isConnected) return;
     }
     logRoute(run.order.key,'Store question',result.source,result.attempts,result.runId);
-    reply(result.intent,result.source);
+    reply(result.intent,result.source).click();
   };
   reply('history');
 }
@@ -455,7 +449,7 @@ function render() {
 }
 window.addEventListener('hashchange', () => {
   stop();
-  window.speechSynthesis?.cancel();
+  window.replyAudio.stop();
   render();
   if (page() === 'activity' && read('activity')) sync(read('activity'));
 });
