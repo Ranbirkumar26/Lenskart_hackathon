@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Ask · Packing Check</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .langs{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--ink);margin:16px 0 14px}
+  .langs button{padding:12px 6px;border:0;background:var(--paper);font:700 18px/1 var(--display);cursor:pointer}
+  .langs button+button{border-left:2px solid var(--ink)}
+  .langs button.on{background:var(--brown);color:#fff;border-color:var(--brown)}
+  .mic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:150px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);font:800 30px/1 var(--display);text-transform:uppercase;letter-spacing:.03em;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+  .mic small{font:500 12px var(--mono);text-transform:none;letter-spacing:0;color:#B9C0BB}
+  .mic.rec{background:var(--stop);border-color:var(--stop)}
+  .mic .dot{width:14px;height:14px;border-radius:50%;background:var(--cream)}
+  .mic.rec .dot{background:#fff}
+  @media (prefers-reduced-motion:no-preference){.mic.rec .dot{animation:blink .8s steps(2) infinite}@keyframes blink{50%{opacity:0}}}
+  .hint{font:500 13px var(--mono);color:var(--muted);margin:8px 0 0}
+  .ask{display:flex;margin:16px 0 8px;border:2px solid var(--ink)}
+  .ask input{flex:1;padding:12px;border:0;background:#fff;font-size:17px;min-width:0;border-radius:0}
+  .ask button{padding:0 18px;border:0;border-left:2px solid var(--ink);background:var(--paper);font:800 17px var(--display);text-transform:uppercase;cursor:pointer}
+  .suggest{display:flex;flex-wrap:wrap;gap:6px}
+  .suggest button{background:transparent;border:1px solid var(--muted);padding:7px 10px;font-size:14px;cursor:pointer}
+  #log{margin-top:18px}
+  .bubble{padding:12px 0;border-top:2px solid var(--ink)}
+  .q{font:600 15px var(--body);color:var(--muted)}
+  .q::before{content:"Q  ";font:700 13px var(--mono);color:var(--ink)}
+  .a{font-size:19px;line-height:1.45}
+  .a.refused{color:var(--hold)}
+  .meta{font:500 12px/1.6 var(--mono);color:var(--muted);margin-top:8px}
+  .chip{display:inline-block;border:1px solid var(--ink);padding:0 6px;margin:2px 4px 0 0;color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Ask<small>answers from the packing SOPs and today's check log</small></div>
+  <nav class="navlinks"><a href="index.html">Station</a><a href="supervisor.html">Supervisor</a></nav>
+</header>
+
+<div class="langs" id="langs">
+  <button data-l="en">English</button><button data-l="hi">हिन्दी</button><button data-l="kn">ಕನ್ನಡ</button>
+</div>
+
+<button class="mic" id="mic" aria-label="Hold to talk"><span class="dot"></span>Hold to talk<small>let go when you finish the question</small></button>
+<p class="hint" id="hint">Ask in English, Hindi or Kannada. The answer is read out loud.</p>
+
+<div class="ask"><input id="q" placeholder="Or type your question"><button id="send">Ask</button></div>
+<div class="suggest" id="suggest"></div>
+
+<div id="log"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const settings = JSON.parse(localStorage.getItem('packcheck.v1') || '{}');
+const provider = settings.provider || 'openai';
+let lang = localStorage.getItem('packcheck.lang') || 'en';
+const SUGGEST = {
+  en: ['Why was order 1043 blocked?', 'What do I do on a red screen?', 'What does ADD +2.00 mean?'],
+  hi: ['ऑर्डर 1043 क्यों रोका गया?', 'लाल स्क्रीन आने पर क्या करूँ?'],
+  kn: ['ಆರ್ಡರ್ 1043 ಏಕೆ ನಿಲ್ಲಿಸಲಾಯಿತು?', 'ಕೆಂಪು ಸ್ಕ್ರೀನ್ ಬಂದರೆ ಏನು ಮಾಡಬೇಕು?'],
+};
+const BCP = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' };
+function setLang(l){
+  lang = l; localStorage.setItem('packcheck.lang', l);
+  document.querySelectorAll('#langs button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
+  $('suggest').innerHTML = SUGGEST[l].map(s => `<button>${esc(s)}</button>`).join('');
+  $('suggest').querySelectorAll('button').forEach(b => b.onclick = () => ask(b.textContent));
+}
+document.querySelectorAll('#langs button').forEach(b => b.onclick = () => setLang(b.dataset.l));
+setLang(lang);
+
+function add(html, cls){ const d=document.createElement('div'); d.className='bubble '+cls; d.innerHTML=html; $('log').prepend(d); return d; }
+
+async function speakText(text){
+  try {
+    const r = await fetch('/api/tts', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text, lang, provider }) });
+    if (!r.ok) throw new Error('tts ' + r.status);
+    const url = URL.createObjectURL(await r.blob());
+    const audio = new Audio(url); await audio.play(); return;
+  } catch (e) {
+    // Fallback: the phone's own voice (quality varies by language and phone).
+    try { const u = new SpeechSynthesisUtterance(text); u.lang = BCP[lang]; speechSynthesis.speak(u); } catch (e2) {}
+  }
+}
+
+async function ask(question){
+  if (!question.trim()) return;
+  add(esc(question), 'q');
+  const pending = add('<span class="meta">Looking through the SOPs and the check log</span>', 'a');
+  try {
+    const r = await fetch('/api/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ question, lang, provider }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    pending.className = 'bubble a' + (j.refused ? ' refused' : '');
+    pending.innerHTML = esc(j.answer) +
+      `<div class="meta">${j.refused ? 'Not answered: nothing in the SOPs or check log backs this up.' : 'Fact-checked against these sources by a second model:'}<br>` +
+      (j.citations || []).map(c => `<span class="chip">${esc(c.ref)}</span>`).join('') +
+      (j.searchedWith && !j.refused ? `<br>SOPs searched with ${esc({ elasticsearch: 'Elasticsearch', supabase: 'Postgres (pgvector)', keyword: 'keyword fallback' }[j.searchedWith] || j.searchedWith)}` : '') +
+      (j.trace ? `<br>LangSmith run ${esc(j.trace.runId.slice(0,8))} in ${esc(j.trace.project)}` : '') + '</div>';
+    speakText(j.answer);
+  } catch (e) {
+    pending.className = 'bubble a refused';
+    pending.textContent = 'The help bot can\'t reach the server. Follow the station screen, or ask your supervisor.';
+  }
+}
+$('send').onclick = () => { ask($('q').value); $('q').value=''; };
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('send').click(); });
+
+// ---- hold-to-talk ----
+let rec, chunks = [], stream;
+async function startRec(e){
+  e.preventDefault();
+  try {
+    stream = stream || await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+    rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); chunks = [];
+    rec.ondataavailable = ev => chunks.push(ev.data);
+    rec.onstop = onStop; rec.start();
+    $('mic').classList.add('rec'); $('hint').textContent = 'Listening. Let go to send.';
+  } catch (err) { $('hint').textContent = 'No microphone access. Type the question instead.'; }
+}
+function stopRec(e){ e.preventDefault(); if (rec && rec.state === 'recording') rec.stop(); $('mic').classList.remove('rec'); }
+async function onStop(){
+  const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+  if (blob.size < 2000) { $('hint').textContent = 'That was too short. Keep holding while you speak.'; return; }
+  $('hint').textContent = 'Writing down what you said';
+  const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(blob); });
+  try {
+    const r = await fetch('/api/stt', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ audio: b64, mime: blob.type, lang }) });
+    const j = await r.json(); if (!r.ok || !j.text) throw new Error('stt');
+    $('hint').textContent = 'Ask in English, Hindi or Kannada. The answer is read out loud.';
+    ask(j.text);
+  } catch (e) { $('hint').textContent = "Didn't catch that. Try again closer to the phone, or type it."; }
+}
+$('mic').addEventListener('pointerdown', startRec);
+$('mic').addEventListener('pointerup', stopRec);
+$('mic').addEventListener('pointerleave', stopRec);
+</script>
+</body>
+</html>

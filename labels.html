@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Printable demo labels</title>
+<style>
+  @font-face{font-family:"Barlow Condensed";src:url(vendor/fonts/barlow-condensed-latin-800-normal.woff2) format("woff2");font-weight:800}
+  @font-face{font-family:"Barlow";src:url(vendor/fonts/barlow-latin-400-normal.woff2) format("woff2");font-weight:400}
+  @font-face{font-family:"Barlow";src:url(vendor/fonts/barlow-latin-600-normal.woff2) format("woff2");font-weight:600}
+  @font-face{font-family:"JetBrains Mono";src:url(vendor/fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2");font-weight:700}
+  body{font:15px/1.4 "Barlow",system-ui,sans-serif;margin:16px;color:#333333;background:#FDFCFA}
+  h1{color:#060506;font:800 30px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.5px;margin:0 0 8px}
+  p.note{font-size:14px;color:#74716E;margin:0 0 12px;max-width:62ch}
+  .key{display:inline-block;border:2px solid #060506;padding:0 5px;font-weight:600}
+  .key.decoy{background:#C61F17;color:#fff;border-color:#C61F17}
+  .key.torn{background:#EEE6D7;color:#291711}
+  button{font:800 18px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.5px;background:#060506;color:#FDFCFA;border:0;padding:10px 22px;cursor:pointer}
+  button:focus-visible{outline:3px solid #6F4B32;outline-offset:2px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .label{background:#fff;border:2px solid #060506;padding:0 0 10px;text-align:center;break-inside:avoid;page-break-inside:avoid}
+  .label svg{width:130px;height:130px;display:block;margin:6px auto 0}
+  .kind{font:800 14px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:1px;background:#060506;color:#fff;padding:5px 0;text-align:left;padding-left:8px}
+  .slip .kind{background:#6F4B32;color:#fff}
+  .code{white-space:nowrap;font:700 17px/1.1 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px;margin-top:4px}
+  .name{font-size:12px;color:#333333;margin:3px 8px 0}
+  .decoy{border:4px solid #C61F17}
+  .torn{border:4px dashed #060506}
+  .beat{font:600 11px "Barlow",sans-serif;text-transform:uppercase;letter-spacing:.5px;margin-top:6px;color:#060506}
+  .decoy .beat{color:#C61F17}
+  @media print{.noprint{display:none} body{margin:6mm;background:#fff} .slip .kind{border-bottom:2px solid #060506}}
+</style>
+</head>
+<body>
+<div class="noprint">
+  <h1>Demo labels</h1>
+  <p class="note">Mock data. Print on A4 at 100%. Slips go on paper, frame tags on frames, lens labels on the lens packets or zip bags.
+  The <span class="key decoy">red</span> one is the decoy lens for the wrong-lens beat. On the <span class="key torn">dashed</span> one, tear or cover the QR for the torn-label beat but leave the printed code readable.</p>
+  <button onclick="print()">Print labels</button>
+</div>
+<div class="grid" id="grid"></div>
+<script src="vendor/qrcode.js"></script>
+<script src="data.js"></script>
+<script>
+  function qrSvg(text){ const q = qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:4, margin:2, scalable:true}); }
+  const items = [];
+  for (const [id,o] of Object.entries(ORDERS)) {
+    items.push({code:id, kind:'slip', name:`${o.customer} · needs ${CATALOG[o.frame].name} + ${CATALOG[o.lens].name}`});
+  }
+  for (const [code,c] of Object.entries(CATALOG)) items.push({code, kind:c.kind, name:c.name});
+  const beats = {'ORD-1042':'Beat 1: clean pass','ORD-1043':'Beat 2: wrong lens','LNS-BLU-175':'Beat 2: scan this first (decoy)','ORD-1044':'Beat 3: torn label','LNS-AR-075':'Beat 3: tear the QR'};
+  document.getElementById('grid').innerHTML = items.map(i => `
+    <div class="label ${i.kind} ${i.code==='LNS-BLU-175'?'decoy':''} ${i.code==='LNS-AR-075'?'torn':''}">
+      <div class="kind">${i.kind==='slip'?'Order slip':i.kind}</div><br>
+      ${qrSvg(i.code)}
+      <div class="code">${i.code}</div>
+      <div class="name">${i.name}</div>
+      ${beats[i.code]?`<div class="beat">${beats[i.code]}</div>`:''}
+    </div>`).join('');
+</script>
+</body>
+</html>

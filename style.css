@@ -1,0 +1,127 @@
+/* Packing Check: an optical-lab job ticket on a phone, in Lenskart's own colours.
+   Off-white page, near-black ink, warm greys, and the frame-case brown marks the current step.
+   Pass and stop keep their green and red so nobody has to think. The STOP screen wears
+   cream-and-black tape. Fonts are self-hosted so the station works offline. */
+
+@font-face{font-family:"Barlow Condensed";src:url(vendor/fonts/barlow-condensed-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url(vendor/fonts/barlow-condensed-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url(vendor/fonts/barlow-condensed-latin-800-normal.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"Barlow";src:url(vendor/fonts/barlow-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Barlow";src:url(vendor/fonts/barlow-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Barlow";src:url(vendor/fonts/barlow-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(vendor/fonts/jetbrains-mono-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(vendor/fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+
+:root{
+  --tray:#FDFCFA;    /* Lenskart page off-white */
+  --paper:#FFFFFF;
+  --ink:#060506;     /* Lenskart near-black */
+  --text:#333333;
+  --muted:#74716E;   /* mid grey */
+  --rule:#D2D1CF;    /* light grey */
+  --cream:#EEE6D7;
+  --brown:#6F4B32;   /* current step, accents */
+  --deep:#291711;
+  --tape:var(--brown);
+  --pass:#0D7343;
+  --stop:#C61F17;
+  --hold:#6F4B32;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"Barlow",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--tray);color:var(--text);font:17px/1.4 var(--body)}
+body{padding:env(safe-area-inset-top) 14px 28px;max-width:560px;margin:0 auto}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+.hidden{display:none!important}
+code,.mono{font-family:var(--mono);font-weight:500;letter-spacing:-.01em}
+
+/* top bar */
+.topbar{display:flex;justify-content:space-between;align-items:flex-end;padding:14px 0 10px;border-bottom:2px solid var(--ink)}
+.brand{color:var(--ink);font:800 26px/0.9 var(--display);text-transform:uppercase;letter-spacing:.01em}
+.brand small{display:block;font:500 11px/1.4 var(--mono);letter-spacing:.02em;text-transform:none;color:var(--muted);margin-top:4px}
+.navlinks{display:flex;gap:14px;align-items:center}
+.navlinks a,.navlinks button{font:700 15px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--ink);text-decoration:none;background:none;border:0;padding:6px 0;border-bottom:2px solid transparent;cursor:pointer}
+.navlinks a:hover,.navlinks button:hover{border-bottom-color:var(--ink)}
+
+/* tally: one ticker line, not a dashboard */
+.tally{display:flex;flex-wrap:wrap;gap:4px 16px;font:500 12px/1.5 var(--mono);color:var(--muted);padding:8px 0 14px}
+.tally b{color:var(--ink);font-weight:700}
+
+/* step rail: three tray slots */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);list-style:none;padding:0;margin:0 0 12px;border:2px solid var(--ink)}
+.steps li{font:700 15px/1 var(--display);text-transform:uppercase;letter-spacing:.06em;padding:10px 8px;color:var(--muted);background:var(--paper)}
+.steps li+li{border-left:2px solid var(--ink)}
+.steps li .n{font:500 11px var(--mono);margin-right:6px;letter-spacing:0}
+.steps li.active{background:var(--brown);color:#fff}
+.steps li.done{background:var(--ink);color:var(--paper)}
+.steps li.fail{background:var(--stop);color:#fff}
+
+/* the instruction is the loudest thing on the screen */
+.instruction{padding:2px 0 14px}
+.instruction .big{color:var(--ink);font:800 clamp(34px,10vw,46px)/0.95 var(--display);text-transform:uppercase;letter-spacing:-.005em}
+.instruction .small{margin-top:8px;color:var(--muted);font-weight:500}
+.instruction.warn .big{color:var(--hold)}
+.instruction.fail .big{color:var(--stop)}
+.instruction.pass .big{color:var(--pass)}
+
+/* camera */
+.camera{position:relative;background:#000;min-height:240px;border:2px solid var(--ink)}
+#reader{width:100%}
+#reader video{width:100%!important;display:block}
+.busy{position:absolute;inset:0;background:rgba(6,5,6,.86);color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:700 18px/1.2 var(--display);text-transform:uppercase;letter-spacing:.04em;text-align:center;padding:20px}
+.busy .bar{width:60%;height:6px;background:var(--text);overflow:hidden}
+.busy .bar::after{content:"";display:block;width:35%;height:100%;background:var(--cream);animation:scan 1.1s ease-in-out infinite alternate}
+@keyframes scan{from{transform:translateX(0)}to{transform:translateX(190%)}}
+
+/* buttons: square, ink, condensed caps */
+.btn{display:block;width:100%;padding:15px 14px;border:2px solid var(--ink);background:var(--paper);font:700 18px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;text-align:center;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn:active{transform:translate(1px,1px)}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--muted);font-size:15px}
+.actions{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+
+/* job ticket (the order card), with a punched top edge */
+.ticket{background:var(--paper);border:2px solid var(--ink);position:relative;margin-top:6px}
+.ticket::before{content:"";position:absolute;left:0;right:0;top:-2px;height:8px;
+  background:radial-gradient(circle at 8px 0,var(--tray) 4px,transparent 4.5px) 0 0/16px 8px repeat-x}
+.ticket .head{background:var(--cream);color:var(--deep);display:flex;justify-content:space-between;align-items:baseline;padding:14px 12px 8px;border-bottom:2px solid var(--ink)}
+.ticket .head .job{color:var(--deep);font:800 24px/1 var(--display);text-transform:uppercase}
+.ticket .head .who{font:500 13px var(--mono);color:var(--muted)}
+.line{display:grid;grid-template-columns:64px 1fr 64px;gap:8px;padding:10px 12px;align-items:center}
+.line+.line{border-top:1px solid var(--rule)}
+.line .k{font:700 13px var(--display);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.line .v code{display:block;font-size:15px}
+.line .v span{font-size:14px;color:var(--muted)}
+.line .s{font:800 15px var(--display);text-transform:uppercase;text-align:right;letter-spacing:.04em;color:var(--muted)}
+.line.ok .s{color:var(--pass)}
+.line.bad{background:#FBE3E1}.line.bad .s{color:var(--stop)}
+
+/* full-screen results */
+.overlay{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center;padding:28px 22px;gap:10px;color:#fff}
+.overlay-icon{font:800 clamp(96px,32vw,150px)/0.82 var(--display);text-transform:uppercase;letter-spacing:-.02em}
+.overlay-title{font:700 28px/1.05 var(--display);text-transform:uppercase}
+.overlay-body{font-size:19px;max-width:460px}
+.overlay-body code{background:rgba(0,0,0,.22);padding:1px 6px;font-size:15px;white-space:nowrap}
+.overlay-btn{margin-top:14px;padding:16px 22px;border:2px solid #fff;background:#fff;color:var(--ink);font:800 20px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;align-self:flex-start;cursor:pointer}
+.overlay.pass{background:var(--pass)}
+.overlay.review{background:var(--hold)}
+.overlay.fail{background:var(--stop)}
+.overlay.fail::before,.overlay.fail::after{content:"";position:absolute;left:0;right:0;height:28px;
+  background:repeating-linear-gradient(-45deg,var(--cream) 0 18px,var(--ink) 18px 36px)}
+.overlay.fail::before{top:0}.overlay.fail::after{bottom:0}
+@media (prefers-reduced-motion:no-preference){
+  .overlay.fail .overlay-icon{animation:jolt .12s linear 4}
+  @keyframes jolt{50%{transform:translateX(-6px)}}
+}
+
+/* settings sheet */
+.sheet{position:fixed;inset:auto 0 0 0;z-index:30;background:var(--paper);border-top:4px solid var(--ink);padding:18px 16px 22px;display:flex;flex-direction:column;gap:14px;max-width:560px;margin:0 auto}
+.sheet h2{margin:0;font:800 26px var(--display);text-transform:uppercase}
+.sheet label{display:flex;flex-direction:column;gap:6px;font:600 14px var(--body)}
+.sheet label.row,.row{flex-direction:row;display:flex;gap:8px;align-items:center}
+.sheet select,.sheet input[type=number],.sheet input:not([type]){padding:11px;border:2px solid var(--ink);background:#fff;flex:1;border-radius:0}
+.sheet input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
+.fine{font:500 12px/1.5 var(--mono);color:var(--muted);margin:0}

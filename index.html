@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FDFCFA">
+<link rel="icon" href="data:,">
+<title>Packing Check</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Packing Check<small>station lab-1 · mock orders</small></div>
+  <nav class="navlinks"><a href="help.html">Ask</a><a href="supervisor.html">Supervisor</a><button id="settingsBtn">Settings</button></nav>
+</header>
+
+<div class="tally" aria-live="polite">
+  <span>checked <b id="statChecked">0</b></span>
+  <span>caught <b id="statCaught">0</b></span>
+  <span>saved <b id="statSaved">₹0</b> <span id="costNote">(assumed)</span></span>
+</div>
+
+<ol class="steps" id="steps">
+  <li data-step="slip"><span class="n">1</span>Slip</li>
+  <li data-step="frame"><span class="n">2</span>Frame</li>
+  <li data-step="lens"><span class="n">3</span>Lens</li>
+</ol>
+
+<section id="instruction" class="instruction">
+  <div class="big" id="instrTitle">Starting camera</div>
+  <div class="small" id="instrSub"></div>
+</section>
+
+<section class="camera">
+  <div id="reader"></div>
+  <div id="busy" class="busy hidden"><div id="busyText">Reading the label</div><div class="bar"></div></div>
+</section>
+
+<section class="actions">
+  <button id="photoBtn" class="btn">Label won't scan? Read it from a photo</button>
+  <button id="restartBtn" class="btn quiet">Start this order again</button>
+</section>
+
+<section id="orderCard" class="ticket hidden"></section>
+
+<div id="overlay" class="overlay hidden" role="alert">
+  <div class="overlay-icon" id="ovIcon"></div>
+  <div class="overlay-title" id="ovTitle"></div>
+  <div class="overlay-body" id="ovBody"></div>
+  <button id="ovBtn" class="overlay-btn"></button>
+</div>
+
+<div id="settings" class="sheet hidden">
+  <h2>Settings</h2>
+  <label>Who reads torn labels
+    <select id="provider">
+      <option value="openai">OpenAI</option>
+      <option value="gemini">Gemini</option>
+    </select>
+  </label>
+  <label class="row"><input type="checkbox" id="forceOffline"> Read labels on this phone only (no AI)</label>
+  <label>What one wrong pair costs if it reaches a customer, in ₹ (your estimate)
+    <input type="number" id="costPerError" min="0" step="100">
+  </label>
+  <label>Camera broken? Type the code instead
+    <div class="row"><input id="manualCode" placeholder="LNS-AR-075" autocapitalize="characters"><button id="manualBtn" class="btn primary" style="width:auto">Enter</button></div>
+  </label>
+  <div class="row">
+    <button id="resetStats" class="btn">Reset counts</button>
+    <a href="labels.html" target="_blank" class="btn">Print labels</a>
+  </div>
+  <button id="closeSettings" class="btn primary">Done</button>
+  <p class="fine">Orders and SKUs are made up for the demo. The rupee figure is your estimate, not Lenskart data.</p>
+</div>
+
+<script src="vendor/html5-qrcode.min.js"></script>
+<script src="vendor/tesseract.min.js"></script>
+<script src="data.js"></script>
+<script src="match.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

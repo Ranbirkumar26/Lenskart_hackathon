@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Drift · Packing Check</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body{max-width:980px}
+  h2{color:var(--ink);font:800 22px/1 var(--display);text-transform:uppercase;margin:24px 0 10px}
+  .card{background:var(--paper);border:2px solid var(--ink);padding:14px;margin-bottom:10px;position:relative}
+  .muted{color:var(--muted);font:500 12px/1.5 var(--mono)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .tile{background:var(--paper);border:2px solid var(--ink);padding:12px}
+  .tile b{display:block;font:800 38px/1 var(--display);color:var(--ink);margin-bottom:4px}
+  .tile.alert{border-color:var(--stop);background:#FBE3E1}.tile.alert b{color:var(--stop)}
+  .banner{border:2px solid var(--stop);background:#FBE3E1;color:var(--stop);padding:12px 14px;font-weight:600;margin:14px 0 0}
+  .banner.ok{border-color:var(--rule);background:var(--paper);color:var(--text);font-weight:500}
+  .strip{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font:500 13px var(--mono)}
+  .pill{display:inline-block;padding:3px 8px;border:2px solid var(--ink);font:700 12px var(--mono);text-transform:uppercase}
+  .pill.on{background:var(--pass);border-color:var(--pass);color:#fff}.pill.off{color:var(--muted);border-color:var(--rule)}
+  .pill.err{background:var(--stop);border-color:var(--stop);color:#fff}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font:700 12px var(--mono);color:var(--muted);text-transform:uppercase;padding:4px}
+  td{padding:7px 4px;border-top:1px solid var(--rule);vertical-align:top}
+  td.n,th.n{text-align:right;font-family:var(--mono)}
+  .bad{color:var(--stop);font-weight:700}
+  svg{display:block;width:100%;height:auto;overflow:visible}
+  svg text{font:500 11px var(--mono);fill:var(--muted)}
+  svg .lbl{fill:var(--text);font-weight:700}
+  .bar{fill:#A39A91}.bar.today{fill:var(--brown)}
+  .hit{fill:transparent;cursor:default}.hit:hover+.bar,.hit:hover{fill:rgba(111,75,50,.08)}
+  .tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font:500 12px/1.4 var(--mono);padding:6px 8px;display:none;white-space:nowrap;z-index:5}
+  .legend{display:flex;gap:16px;font:500 12px var(--mono);color:var(--text);margin-top:8px}
+  .legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:2px}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .btns button,.btns a{padding:11px 14px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font:800 16px/1 var(--display);text-transform:uppercase;cursor:pointer;text-decoration:none}
+  .btns .drill{background:var(--stop);border-color:var(--stop);color:#fff}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:640px){.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Drift<small>is the AI getting worse?</small></div>
+  <nav class="navlinks"><a href="index.html">Station</a><a href="supervisor.html">Supervisor</a><a href="help.html">Ask</a></nav>
+</header>
+
+<div id="banner" class="banner ok">Loading</div>
+
+<h2>Right now</h2>
+<div class="grid" id="tiles"></div>
+<p class="muted" id="tilesNote"></p>
+
+<h2>Photo reads a person rejected, by day</h2>
+<div class="card" id="dailyCard">
+  <div id="daily"></div>
+  <div class="legend"><span><i style="background:#A39A91"></i>baseline (synthetic), rolling 3 days</span><span><i style="background:var(--brown)"></i>today, live</span><span><i style="background:var(--stop);height:2px;vertical-align:3px"></i>alert line</span></div>
+  <div class="tip" id="tip"></div>
+</div>
+
+<div class="split">
+  <div>
+    <h2>How sure the AI is</h2>
+    <div class="card" id="certainty"></div>
+  </div>
+  <div>
+    <h2>Most swapped items</h2>
+    <div class="card" id="pairs"></div>
+  </div>
+</div>
+
+<h2>Readers side by side</h2>
+<div class="card"><table id="readers"></table></div>
+
+<h2>Help bot by language</h2>
+<div class="card"><table id="bot"></table></div>
+
+<h2>Pipeline</h2>
+<div class="card"><div class="strip" id="pipeline"></div><p class="muted" id="pipelineNote"></p></div>
+
+<h2>Actions</h2>
+<div class="card">
+  <div class="btns">
+    <button class="drill" id="drillBtn">Run drift drill</button>
+    <button id="clearBtn">Clear drill</button>
+    <a href="/api/drift?export=rejected">Export rejected reads</a>
+    <button id="seedBtn">Load synthetic baseline</button>
+  </div>
+  <p class="muted">The drill adds six unsure photo reads and rejects four of them, so the alert fires on purpose. The export is the labelled set of reads a person rejected, ready for the next model tuning round. The baseline is synthetic and covers the 14 days before today; redraw it on the morning of the demo so it ends yesterday.</p>
+</div>
+<p class="muted" id="meta"></p>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pct = x => x == null ? '-' : Math.round(x * 100) + '%';
+const LANG = { en: 'English', hi: 'Hindi', kn: 'Kannada' };
+const dayLabel = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+let data = null;
+
+function tiles(j) {
+  const l = j.live, b = j.baseline;
+  const t = [
+    { v: pct(l.rejectRate), k: `rejected today (${l.rejected} of ${l.reviewed} checked)`, alert: j.alert },
+    { v: pct(b.rejectRate), k: 'rejected in the baseline' },
+    { v: l.sureShare == null ? '-' : pct(l.sureShare), k: 'photo reads the AI was sure of today', alert: j.certaintyAlert },
+    { v: l.photoReads, k: 'photo reads today' },
+  ];
+  $('tiles').innerHTML = t.map(x => `<div class="tile${x.alert ? ' alert' : ''}"><b>${esc(x.v)}</b><span class="muted">${esc(x.k)}</span></div>`).join('');
+  $('tilesNote').textContent = `Today means the last 24 hours of real scans${l.drillRows ? `, including ${l.drillRows} drill rows` : ''}. The baseline is ${b.rows} synthetic rows from the two weeks before, labelled as synthetic.`;
+  const ban = $('banner');
+  if (j.alert) {
+    ban.className = 'banner';
+    ban.textContent = `Drift alert. ${pct(l.rejectRate)} of photo reads checked today were rejected, above the ${pct(j.threshold)} line. Clean the camera lens, check the lighting (SOP-06) and pack with barcodes until it drops.`;
+  } else if (j.certaintyAlert) {
+    ban.className = 'banner';
+    ban.textContent = `Early warning. The AI is sure of ${pct(l.sureShare)} of reads today against ${pct(b.sureShare)} in the baseline. Nobody has rejected much yet, but the input looks different.`;
+  } else {
+    ban.className = 'banner ok';
+    ban.textContent = `No drift. The alert fires when more than ${pct(j.threshold)} of photo reads checked today are rejected, after at least ${j.minReviews} checks.`;
+  }
+}
+
+function dailyChart(j) {
+  const W = Math.max(320, $('daily').clientWidth || 900), H = W < 600 ? 200 : 240, L = 36, R = 8, T = 14, B = 28;
+  const pts = j.daily.map(d => ({ ...d, y: d.today ? j.live.rejectRate : d.rolling3 }));
+  const max = Math.max(0.4, ...pts.map(p => p.y || 0), j.threshold + 0.1);
+  const sy = v => T + (H - T - B) * (1 - v / max);
+  const step = (W - L - R) / pts.length, bw = Math.max(8, step - 6);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily rejection rate of photo reads">`;
+  for (const g of [0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1].filter(g => g <= max && (g <= 0.4 || max > 0.5))) {
+    s += `<line x1="${L}" x2="${W - R}" y1="${sy(g)}" y2="${sy(g)}" stroke="#ECEAE7"/><text x="${L - 6}" y="${sy(g) + 4}" text-anchor="end">${Math.round(g * 100)}%</text>`;
+  }
+  pts.forEach((p, i) => {
+    const x = L + i * step + (step - bw) / 2;
+    if (p.y != null) {
+      const y = sy(p.y), h = Math.max(0, sy(0) - y);
+      s += `<path class="bar${p.today ? ' today' : ''}" d="M${x},${sy(0)} V${y + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${sy(0)} Z"/>`;
+      if (p.today || i === pts.length - 2) s += `<text class="lbl" x="${x + bw / 2}" y="${y - 5}" text-anchor="middle">${pct(p.y)}</text>`;
+    }
+    s += `<rect class="hit" x="${L + i * step}" y="${T}" width="${step}" height="${H - T - B}" data-i="${i}"/>`;
+    if ((i % (W < 600 ? 4 : 2) === 0 && i < pts.length - 3) || p.today) s += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${p.today ? 'today' : dayLabel(p.day)}</text>`;
+  });
+  s += `<line x1="${L}" x2="${W - R}" y1="${sy(j.threshold)}" y2="${sy(j.threshold)}" stroke="var(--stop)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  s += `<text x="${L + 4}" y="${sy(j.threshold) - 6}" style="fill:var(--stop);font-weight:700">alert ${pct(j.threshold)}</text></svg>`;
+  $('daily').innerHTML = s;
+  const tip = $('tip'), card = $('dailyCard');
+  $('daily').querySelectorAll('.hit').forEach(r => {
+    r.addEventListener('mousemove', e => {
+      const p = pts[+r.dataset.i];
+      tip.innerHTML = `${p.today ? 'Today (live)' : dayLabel(p.day) + ' (synthetic)'}<br>${p.today ? 'rejected' : 'rolling 3 days'}: ${pct(p.y)}<br>this day: ${p.rejected} of ${p.reviewed} checked, ${p.photoReads} photo reads`;
+      const bx = card.getBoundingClientRect();
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX - bx.left + 12, bx.width - tip.offsetWidth - 4) + 'px';
+      tip.style.top = (e.clientY - bx.top - 10) + 'px';
+    });
+    r.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  });
+}
+
+function certainty(j) {
+  const row = (name, x, n) => {
+    if (x == null) return `<div style="margin:8px 0"><div class="muted">${name}</div><div class="muted">No photo reads yet</div></div>`;
+    const w = Math.round(x * 100);
+    return `<div style="margin:10px 0"><div class="muted">${name}, ${n} photo reads</div>
+      <div style="display:flex;height:22px;gap:2px;margin-top:4px">
+        <div style="flex:${w};background:var(--brown);border-radius:4px 0 0 4px" title="sure ${w}%"></div>
+        <div style="flex:${100 - w};background:#E3DED8;border-radius:0 4px 4px 0" title="unsure ${100 - w}%"></div></div>
+      <div class="muted" style="display:flex;justify-content:space-between"><span>sure ${w}%</span><span>unsure, sent to a person ${100 - w}%</span></div></div>`;
+  };
+  $('certainty').innerHTML = row('Baseline', j.baseline.sureShare, j.baseline.photoReads) + row('Today', j.live.sureShare, j.live.photoReads) +
+    `<p class="muted">A drop in "sure" is drift even before anyone rejects a read. The early warning fires on a fall of more than 15 points.</p>`;
+}
+
+function pairs(j) {
+  if (!j.pairs.length) { $('pairs').innerHTML = '<p class="muted">No wrong pairings caught yet.</p>'; return; }
+  const max = Math.max(...j.pairs.map(p => p.count));
+  $('pairs').innerHTML = j.pairs.map(p => `<div style="margin:8px 0">
+      <div style="font-size:14px">Needed <b>${esc(p.expectedName)}</b>, got <b>${esc(p.scannedName)}</b></div>
+      <div style="display:flex;align-items:center;gap:8px"><div style="height:12px;width:${Math.max(4, p.count / max * 80)}%;background:var(--brown);border-radius:0 4px 4px 0"></div><span class="muted">${p.count}</span></div></div>`).join('') +
+    '<p class="muted">Caught at packing, baseline plus today. Look-alike packets are the place to change trays or labels.</p>';
+}
+
+function readers(j) {
+  $('readers').innerHTML = `<tr><th>Reader</th><th class="n">Scans</th><th class="n">Rejected, baseline</th><th class="n">Rejected, today</th><th class="n">Median time</th></tr>` +
+    j.readers.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${r.reads}</td><td class="n">${r.name === 'Barcode' ? 'n/a' : pct(r.baselineRejectRate)}</td>
+      <td class="n${r.liveRejectRate > j.threshold && r.liveReviewed >= j.minReviews ? ' bad' : ''}">${r.name === 'Barcode' ? 'n/a' : pct(r.liveRejectRate)}${r.liveReviewed ? ` <span class="muted">(${r.liveReviewed})</span>` : ''}</td>
+      <td class="n">${r.medianLatencyMs == null ? '-' : r.medianLatencyMs >= 1000 ? (r.medianLatencyMs / 1000).toFixed(1) + ' s' : r.medianLatencyMs + ' ms'}</td></tr>`).join('');
+}
+
+function bot(j) {
+  $('bot').innerHTML = `<tr><th>Language</th><th class="n">Refused, baseline</th><th class="n">Questions today</th><th class="n">Refused, today</th><th class="n">Failed fact check</th></tr>` +
+    j.bot.map(r => `<tr><td>${LANG[r.lang]}</td><td class="n">${pct(r.baselineRefusalRate)}</td><td class="n">${r.liveQuestions}</td>
+      <td class="n${r.liveQuestions >= 3 && r.liveRefusalRate > (r.baselineRefusalRate || 0) + 0.15 ? ' bad' : ''}">${pct(r.liveRefusalRate)}</td><td class="n">${r.liveUngrounded}</td></tr>`).join('');
+}
+
+let drainInfo = null;
+function pipeline(j) {
+  const p = j.pipeline;
+  const pill = (on, txt, err) => `<span class="pill ${err ? 'err' : on ? 'on' : 'off'}">${esc(txt)}</span>`;
+  const d = drainInfo || p.lastDrain;
+  let s = `<span>Postgres ${pill(true, j.dbMode === 'supabase' ? 'Supabase' : 'memory')}</span>`;
+  s += `<span>Kafka ${pill(p.kafka === 'on', p.kafka === 'on' ? 'on' : 'stream off', p.lastPublish && p.lastPublish.ok === false)}</span>`;
+  s += `<span>Search ${pill(p.search === 'elasticsearch', p.search === 'elasticsearch' ? 'Elasticsearch' : 'Supabase only', !!p.elasticError)}</span>`;
+  if (p.elastic) s += `<span>${p.elastic.checksIndexed} checks and ${p.elastic.asksIndexed} questions indexed, ${p.elastic.checksIndexedLastMin} in the last minute</span>`;
+  if (d) s += `<span>Last drain: ${d.ok ? `${d.consumed} events in ${(d.ms / 1000).toFixed(1)} s, lag ${d.lag ?? '-'}` : esc(d.reason || d.error || 'failed')}</span>`;
+  $('pipeline').innerHTML = s;
+  $('pipelineNote').textContent = p.kafka === 'on'
+    ? 'Every scan is saved in Postgres first, then copied onto Kafka. This page drains the stream into Elasticsearch every 15 seconds while it is open.'
+    : 'Every scan is saved in Postgres. The Kafka stream and Elasticsearch are switched off, which changes nothing for the packer.';
+}
+
+async function load() {
+  try { data = await (await fetch('/api/drift')).json(); }
+  catch (e) { $('meta').textContent = "Can't reach the server. Retrying."; return; }
+  if (data.error) { $('meta').textContent = 'Server error: ' + data.error; return; }
+  tiles(data); dailyChart(data); certainty(data); pairs(data); readers(data); bot(data); pipeline(data);
+  $('seedBtn').textContent = data.baseline.rows > 0 ? 'Redraw baseline up to yesterday' : 'Load synthetic baseline';
+  $('meta').textContent = `Updated ${new Date(data.generatedAt).toLocaleTimeString('en-IN')}. Refreshes every 5 seconds.`;
+}
+async function post(action) {
+  const r = await fetch('/api/drift', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) });
+  return r.json();
+}
+async function drainLoop() {
+  if (data && data.pipeline.kafka === 'on' && !document.hidden) {
+    try { drainInfo = await post('drain'); if (data) pipeline(data); } catch (e) {}
+  }
+}
+$('drillBtn').onclick = async () => { await post('drill'); load(); };
+$('clearBtn').onclick = async () => { await post('clear-drill'); load(); };
+$('seedBtn').onclick = async () => { $('seedBtn').disabled = true; await post('seed'); $('seedBtn').disabled = false; load(); };
+load(); setInterval(load, 5000);
+addEventListener('resize', () => { if (data) dailyChart(data); });
+setTimeout(drainLoop, 1500); setInterval(drainLoop, 15000);
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Supervisor · Packing Check</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  h2{color:var(--ink);font:800 22px/1 var(--display);text-transform:uppercase;margin:22px 0 10px}
+  .card{background:var(--paper);border:2px solid var(--ink);padding:12px;margin-bottom:10px}
+  .pending{border-left:10px solid var(--hold)}
+  .pending .read{font-size:18px;margin:6px 0}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .btns button{padding:15px;border:2px solid var(--ink);font:800 19px/1 var(--display);text-transform:uppercase;cursor:pointer}
+  .ok{background:var(--pass);color:#fff;border-color:var(--pass)!important}.no{background:var(--paper);color:var(--stop)}
+  .drift{display:flex;gap:18px;font:500 13px var(--mono);color:var(--muted)}
+  .drift b{display:block;font:800 34px/1 var(--display);color:var(--ink)}
+  .alert{border-color:var(--stop);background:#FBE3E1}
+  .alert .note{color:var(--stop);font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td{padding:7px 4px;border-top:1px solid var(--rule);vertical-align:top}
+  tr:first-child td{border-top:0}
+  td code{font-size:13px}
+  .v{font:800 15px var(--display);text-transform:uppercase}
+  .v-pass,.v-next,.v-start{color:var(--pass)}.v-fail,.v-rejected_read{color:var(--stop)}.v-review{color:var(--hold)}.v-unknown,.v-wrong_step{color:var(--muted)}
+  .muted{color:var(--muted);font:500 12px/1.5 var(--mono)}
+  .note{margin-top:10px;font-size:14px}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Supervisor<small>labels the AI wasn't sure about</small></div>
+  <nav class="navlinks"><a href="index.html">Station</a><a href="help.html">Ask</a><a href="drift.html">Drift</a></nav>
+</header>
+
+<h2>Needs your call</h2>
+<div id="pending"><div class="muted">Loading</div></div>
+
+<h2>How often the AI is wrong</h2>
+<div id="drift" class="card"></div>
+
+<h2>Last checks</h2>
+<div class="card"><table id="recent"></table></div>
+<p class="muted" id="meta"></p>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let lastPendingIds = '';
+function ding(){ try{ const a=new (window.AudioContext||window.webkitAudioContext)(); const o=a.createOscillator(); o.frequency.value=880; o.connect(a.destination); o.start(); o.stop(a.currentTime+.2);}catch(e){} }
+
+async function decide(id, decision){
+  await fetch('/api/review', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id, decision, reviewer:'supervisor' }) });
+  load();
+}
+async function load(){
+  let j;
+  try { j = await (await fetch('/api/review')).json(); } catch(e){ $('meta').textContent = 'Can\'t reach the server. The list will update when the connection is back.'; return; }
+  const ids = j.pending.map(p=>p.id).join(',');
+  if (ids && ids !== lastPendingIds) ding();
+  lastPendingIds = ids;
+  $('pending').innerHTML = j.pending.length ? j.pending.map(p => `
+    <div class="card pending">
+      <div class="muted">${esc(p.order_id)} · ${esc(p.step)} · ${esc(p.source)} · ${Math.round((p.confidence||0)*100)}% sure</div>
+      <div class="read">The label says <code>${esc(p.raw_text)}</code>. The AI matched it to <b><code>${esc(p.scanned_code)}</code></b>.</div>
+      <div class="muted">Look at the packet in the packer's hand. If it matches, approve and the order goes on as: ${esc(p.provisional_verdict)}.</div>
+      <div class="btns"><button class="ok" onclick="decide(${p.id},'approve')">Matches</button><button class="no" onclick="decide(${p.id},'reject')">Doesn't match</button></div>
+    </div>`).join('') : '<div class="card muted">Nothing waiting. Barcode scans never come here, only photo reads the AI is unsure about.</div>';
+  const d = j.drift;
+  $('drift').className = 'card' + (d.alert ? ' alert' : '');
+  $('drift').innerHTML = `<div class="drift">
+      <div><b>${d.aiReads}</b>photo reads</div>
+      <div><b>${d.reviewed}</b>you checked</div>
+      <div><b>${Math.round(d.rejectRate*100)}%</b>you rejected</div></div>
+    <div class="note">${d.alert ? 'Drift alert. You are rejecting more than ' + Math.round(d.threshold*100) + '% of AI reads. Clean the camera lens and check the lighting (SOP-06), and keep packing with barcodes.' : 'If you reject more than ' + Math.round(d.threshold*100) + '% of AI reads (after at least 3), this turns red.'}</div>`;
+  $('recent').innerHTML = j.recent.map(c => `<tr>
+      <td class="muted">${new Date(c.created_at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</td>
+      <td>${esc(c.order_id||'')}<br><span class="muted">${esc(c.step||'')}</span></td>
+      <td><code>${esc(c.scanned_code||'')}</code><br><span class="muted">${esc(c.source||'')}</span></td>
+      <td class="v v-${esc(c.verdict)}">${esc(c.verdict.replace('_',' '))}${c.review_status?'<br><span class="muted">'+esc(c.review_status)+'</span>':''}</td></tr>`).join('');
+  $('meta').textContent = `Saved to ${j.dbMode === 'supabase' ? 'the database' : 'memory only (resets on restart)'}. Updates every 2 seconds.`;
+}
+load(); setInterval(load, 2000);
+</script>
+</body>
+</html>
