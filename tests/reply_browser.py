@@ -1,4 +1,5 @@
 """Phone-sized regression test with silent device voices. Run npm run voices first."""
+import base64
 import os
 import shutil
 from pathlib import Path
@@ -30,6 +31,17 @@ with sync_playwright() as pw:
           started.push([this.context.state,this.buffer.duration,Math.sqrt(energy)])
         }
     """)
+    if os.getenv('AUDIO_OUT'):
+        # Chromium can return an empty response.body() after consuming a blob.
+        # Save the exact bytes that the player received instead.
+        page.add_init_script("""
+            const toBlob = Response.prototype.blob
+            Response.prototype.blob = async function() {
+              const blob = await toBlob.call(this)
+              if (this.url.endsWith('/api/tts')) window.spokenAudio = blob
+              return blob
+            }
+        """)
     if not live:
         page.route('**/api/ask', lambda r: r.fulfill(json={
             'answer': current[2], 'citations':[{'ref':current[3]}]}))
@@ -45,9 +57,18 @@ with sync_playwright() as pw:
         print(lang, r.status, r.headers.get('x-tts-provider'), body['text'],flush=True)
         assert r.ok and r.headers.get('x-tts-provider')=='indic-tiny-tts'
         assert body['lang']==lang
+        page.wait_for_function('started.length === '+str(i+1),timeout=25000)
         if os.getenv('AUDIO_OUT'):
-            Path(os.environ['AUDIO_OUT'], 'played-'+lang+'.wav').write_bytes(r.body())
-        page.wait_for_function('started.length === '+str(i+1),timeout=20000)
+            encoded = page.evaluate("""() => new Promise((resolve,reject) => {
+              const reader = new FileReader()
+              reader.onerror = reject
+              reader.onload = () => resolve(reader.result.split(',')[1])
+              reader.readAsDataURL(window.spokenAudio)
+              window.spokenAudio = null
+            })""")
+            audio = base64.b64decode(encoded)
+            assert audio.startswith(b'RIFF') and len(audio)>44
+            Path(os.environ['AUDIO_OUT'], 'played-'+lang+'.wav').write_bytes(audio)
         bubble=page.locator('.bubble.a').first
         expect(bubble).to_contain_text(body['text'])
         assert ref in bubble.locator('.chip').all_inner_texts()
