@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#083637">
+<title>Saathi | Factory to store</title>
+<link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="screen.css">
+<script defer src="../data.js"></script>
+<script defer src="../vendor/qrcode.js"></script>
+<script defer src="../vendor/html5-qrcode.min.js"></script>
+<script defer src="../vendor/jsQR.js"></script>
+<script defer src="../vendor/tesseract.min.js"></script>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header><div class="row wrap"><a href="../index.html" class="brand"><img src="icon.svg" width="42" height="42" alt="">Saathi</a>
+<span id="connection" role="status">Preparing offline files</span></div></header>
+<nav class="wrap" aria-label="Workspace">
+<a href="#order">New order</a><a href="#factory">Factory</a><a href="#store">Store</a><a href="#activity">Activity</a>
+</nav>
+<main class="wrap" id="main"></main>
+<footer class="wrap">Training workspace · Use synthetic orders only</footer>
+<dialog id="capture">
+<div class="row"><h2 id="scanTitle">Scan label</h2><button id="close" class="plain">Close</button></div>
+<div id="reader"></div><p role="status" id="hint"></p>
+</dialog>
+<input id="image" type="file" accept="image/*" hidden>
+<noscript>Enable JavaScript to use the station.</noscript>
+</body></html>

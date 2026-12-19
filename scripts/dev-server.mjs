@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(fileURLToPath(import.meta.url), '../..');
 const port = Number(process.argv[2] || 3000);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.gz': 'application/gzip', '.wasm': 'application/wasm' };
+const types = { '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.gz': 'application/gzip', '.wasm': 'application/wasm' };
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -20,6 +20,10 @@ http.createServer(async (req, res) => {
       const mod = await import(join(root, 'api', name + '.js'));
       req.query = Object.fromEntries(url.searchParams);
       return await mod.default(req, res);
+    }
+    if (url.pathname === '/journey/') url.pathname += 'index.html';
+    if (url.pathname.split('/').some(part => part.startsWith('.')) || url.pathname.startsWith('/node_modules/')) {
+      res.statusCode = 404; return res.end();
     }
     const p = normalize(url.pathname === '/' ? '/index.html' : url.pathname);
     const buf = await readFile(join(root, p));
