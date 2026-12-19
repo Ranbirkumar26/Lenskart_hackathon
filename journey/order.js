@@ -24,7 +24,24 @@ export function encode(o, misses) {
   if (misses) fields.push(...stages.map(s => misses[s]));
   return (misses ? 'PACK1|' : 'SLIP1|') + fields.join('|');
 }
+// Alphanumeric mode and a compact UUID give the webcam larger QR modules.
+// Keep the full offline payload and accept existing PACK1 codes from older phones.
+export function dispatchQR(payload) {
+  const {order:o,misses}=decode(payload,true);
+  const key=BigInt('0x'+o.key.replaceAll('-','')).toString(36).toUpperCase();
+  return ['P2',key,o.id,o.store,o.frame,o.left,o.right,types.indexOf(o.type),
+    ...stages.map(k=>misses[k])].join(':').replaceAll('_','$');
+}
 export function decode(raw, packed) {
+  raw=raw.trim();
+  if(packed && raw.startsWith('P2:')){
+    const [,short,...parts]=raw.split(':');
+    if(parts.length!==9 || !/^[0-9A-Z]{1,25}$/.test(short))throw Error('Invalid dispatch QR.');
+    const hex=[...short].reduce((n,c)=>n*36n+BigInt(parseInt(c,36)),0n).toString(16).padStart(32,'0');
+    if(hex.length!==32)throw Error('Invalid dispatch QR.');
+    const key=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+    raw=['PACK1',key,...parts].join('|').replaceAll('$','_');
+  }
   const [prefix,key,id,store,frame,left,right,t,...counts] = raw.trim().split('|');
   if (prefix !== (packed ? 'PACK1' : 'SLIP1') || counts.length !== (packed ? 3 : 0) ||
       counts.some(n => !/^\d{1,6}$/.test(n)) || !/^[0-3]$/.test(t || ''))
@@ -57,10 +74,12 @@ export function receive(existing, payload, station) {
   if (existing && encode(existing.order) !== encode(order)) throw Error('Shipment details conflict with this order.');
   const run = existing || start(order);
   // The order desk may also be the receiving device.
-  if (!run.package && !run.step && !run.events.some(e => e.station === 'FACTORY')) {
-    Object.assign(run,{step:3,package:payload.trim(),misses});
+  const canonical=encode(order,misses);
+  // The desk can have a partial sync while the phone already shows the final QR.
+  if (!run.package && !run.step && stages.every(k=>run.events.filter(e=>e.step===k && e.kind==='blocked').length<=misses[k])) {
+    Object.assign(run,{step:3,package:canonical,misses});
   }
-  if (run.package !== payload.trim()) throw Error('Package conflicts with local records.');
+  if (run.package !== canonical) throw Error('Package conflicts with local records.');
   if (!valid(code(station))) throw Error('Enter the receiving store code first.');
   if (run.done) throw Error('Already handed over. Check the activity log.');
   if (code(station) !== order.store) {

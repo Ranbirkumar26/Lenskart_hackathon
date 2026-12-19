@@ -1,7 +1,8 @@
+import { askStaff, orderAnswer } from './questions.js';
 import { proposeLabel } from './printed.js';
 import { logRoute, routeName } from './telemetry.js';
 import { readImage, qrFromCanvas } from './scan.js';
-import { eventTitles as titles, createOrder, start, code, check, receive, handover, decode, encode, stages, names, types, reconcile } from './order.js';
+import { eventTitles as titles, createOrder, start, code, check, receive, handover, decode, encode, stages, names, types, reconcile, dispatchQR } from './order.js';
 import { classify, advise } from './advice.js';
 
 const $ = id => document.getElementById(id);
@@ -56,7 +57,7 @@ async function sync(key) {
     persist(latest);
   } finally {
     requests.delete(key);
-    if (page() === 'activity' && read('activity') === key) showActivity();
+    if (page() === 'activity' && read('activity') === key && !document.querySelector('main details[open]')) showActivity();
     if (retry) sync(key);
   }
 }
@@ -90,7 +91,9 @@ function layout(kicker,title,body) {
 }
 function qr(text) {
   const q = window.qrcode(0,'M');
-  q.addData(text); q.make();
+  if(text.startsWith('PACK1|'))q.addData(dispatchQR(text),'Alphanumeric');
+  else q.addData(text);
+  q.make();
   return q.createSvgTag({cellSize:4,margin:16,scalable:true});
 }
 function transfer(text) {
@@ -121,7 +124,7 @@ function builder() {
     try {
       const order = createOrder(Object.fromEntries(new FormData(e.target)));
       if (runs().some(r => r.order.id === order.id)) throw Error('This order ID exists on this device. Use another ID.');
-      persist(start(order)); write('activity',order.key); write('labels',order.key); location.hash = 'labels';
+      persist(start(order)); write('store',null); write('activity',order.key); write('labels',order.key); location.hash = 'labels';
     } catch(err) {notice('Check the order',err.message,true);}
   };
 }
@@ -164,15 +167,26 @@ function factory() {
   write('activity',run.order.key);
   const step = stages[run.step];
   window.instructions.say(run.package?'dispatch':step);
-  const content = run.package ? `<h2>Ready for dispatch</h2><p>Scan this QR at ${run.order.store}.</p>
-    <div class="qr">${qr(run.package)}</div>${transfer(run.package)}
+  const content = run.package ? `<h2>Ready for dispatch</h2><p>On the laptop, open 03 Store at ${run.order.store} and choose Scan package.</p>
+    <button class="qr dispatch" id="enlarge" aria-label="Enlarge dispatch QR">${qr(run.package)}<span>Tap to enlarge dispatch QR</span></button>${transfer(run.package)}
     <div class="actions"><button id="print" class="plain">Print package</button><a class="button" href="#store">Open store</a></div>` :
     `<h2>Expected <code>${run.order[step]}</code></h2>${scanner('Scan '+names[step].toLowerCase(),'Item code',true)}`;
   layout('02 / Factory · '+run.order.id,run.package?'Package verified':'Check the '+names[step].toLowerCase(),
     `<div class="grid"><section class="card">${content}<div class="actions"><button class="plain" id="another">Another slip</button>
     ${read('labels')===run.order.key?'<a class="button plain" href="#labels">View labels</a>':''}</div></section><aside>${ticket(run)}</aside></div>`);
   $('another').onclick = () => {write('factory',null); render();};
-  if (run.package) $('print').onclick = () => print();
+  if (run.package) {
+    $('print').onclick = () => print();
+    $('enlarge').onclick=()=>{
+      const dlg=document.createElement('dialog');
+      dlg.className='dispatchZoom';
+      dlg.innerHTML='<b>'+run.order.id+' · '+run.order.store+'</b>'+qr(run.package)+'<button>Close</button>';
+      document.body.append(dlg);
+      dlg.onclose=()=>dlg.remove();
+      dlg.onclick=()=>dlg.close();
+      dlg.showModal();
+    };
+  }
   else bindReader(raw => {
     const updated = load(run.order.key);
     if (updated.step !== run.step) {render(); throw Error('Step changed. Scan again.');}
@@ -193,6 +207,7 @@ function store() {
     layout('03 / Store','Receive a package',`<div class="grid"><section class="card">
       <label>Receiving store<input id="station" value="${esc(station())}" maxlength="32"></label>
       ${scanner('Scan package','Package transfer code')}
+      <div id="syncedPackage" class="actions" hidden></div>
       ${local?.package?'<div class="actions"><button class="plain" id="local">Use local package '+local.order.id+'</button></div>':''}
       </section><aside class="card ticket"><div class="eyebrow">Receiving check</div><h2>Is this the right store?</h2>
       <p>Set this device’s store code before scanning the factory QR. A different destination puts the handover on hold.</p>
@@ -211,6 +226,20 @@ function store() {
     };
     bindReader(accept);
     if ($('local')) $('local').onclick = () => attempt(accept,local.package);
+    const desk=load(read('labels')), slot=$('syncedPackage');
+    if(desk && desk.order.key!==local?.order.key && !desk.done){
+      const refresh=async()=>{
+        await sync(desk.order.key);
+        if(!slot.isConnected)return;
+        const latest=load(desk.order.key);
+        if(!latest.package || latest.done || !stages.every(k=>latest.events.some(e=>e.step===k && e.kind==='matched')))return;
+        slot.hidden=false;
+        slot.innerHTML='<button class="plain" id="synced">Receive synced package '+desk.order.id+'</button>';
+        $('synced').onclick=()=>attempt(accept,latest.package);
+      };
+      refresh();
+      slot.refresh=refresh;
+    }
     return;
   }
   const o = run.order;
@@ -221,7 +250,7 @@ function store() {
     '<section class="card"><h2>Pickup reference</h2><p>Match the reference on the customer’s slip before releasing the package.</p>'+scanner('Scan pickup slip','Order ID')+'</section>'}
     <div class="actions"><button class="plain" id="next">Receive another package</button></div>
     <div style="margin-top:16px">${ticket(run)}</div></div>
-    <aside class="card"><div class="eyebrow">Store assistant · ${o.id}</div><h2>Ask about this order</h2>
+    <aside class="card"><div class="eyebrow">Store assistant · ${o.id}</div><h2>Ask about this order</h2><p>Ask about this shipment or a general packing procedure.</p>
     <label>Reply language<select id="language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select></label>
     <div class="actions">${Object.entries({history:'Packing history',lens:'Explain lens',frame:'Frame details',policy:'Price and warranty',service:'After-sales'}).map(([topic,name])=>`<button class="plain" data-topic="${topic}">${name}</button>`).join('')}</div>
     <details><summary>Model routing</summary>
@@ -231,7 +260,7 @@ function store() {
     <div id="answer" class="notice" role="status"></div>
     <details><summary>Identify a frame label</summary><p>Scan or photograph the printed frame SKU to compare it with the order.</p><div class="actions"><button id="frameScan">Scan frame</button><button id="frameImage" class="plain">Read photo</button></div>
     <form id="frameCheck"><input id="frameCode" aria-label="Frame code" placeholder="Frame SKU" required><div class="actions"><button>Check frame</button></div></form><div class="notice" id="frameResult"></div></details>
-    <p style="margin-top:14px"><small>Demo guidance only. Typed questions may be sent online for topic matching. Shortcuts work offline. Keep personal details out.</small></p></aside></div>`);
+    <p style="margin-top:14px"><small>Demo guidance only. Online questions can include this demo shipment and correction counts. Shortcuts work offline. Keep personal details out.</small></p></aside></div>`);
   $('next').onclick = () => {write('store',null); render();};
   if (!run.done) bindReader(raw => {
     const latest = load(o.key);
@@ -278,8 +307,8 @@ function assistant(run) {
   function reply(intent,route = 'guide') {
     request++;
     last = intent; lastSource = route;
-    const {text,source} = advise(run,intent,lang.value,window.CATALOG);
-    answer.innerHTML = `<span lang="${lang.value}">${esc(text)}</span><small>${source} · ${run.order.id} · ${routeName(route)}</small>`;
+    const {text,source} = typeof intent==='object' ? intent : advise(run,intent,lang.value,window.CATALOG);
+    answer.innerHTML = `<span lang="${lang.value}">${esc(text)}</span><small>${esc(source)} · ${run.order.id} · ${esc(routeName(route))}</small>`;
     const language=lang.value;
     const speak=document.createElement('button');
     speak.textContent='Read aloud'; speak.className='plain';
@@ -288,10 +317,15 @@ function assistant(run) {
     return speak;
   }
   document.querySelectorAll('[data-topic]').forEach(btn => btn.onclick = () => {
+    window.replyAudio.stop();
     logRoute(run.order.key,'Store guide','guide');
     reply(btn.dataset.topic);
   });
-  lang.onchange = () => {window.replyAudio.stop();write('lang',lang.value); if (last) reply(last,lastSource);};
+  lang.onchange = () => {
+    window.replyAudio.stop();write('lang',lang.value);request++;
+    if(typeof last==='object')reply('history');
+    else if(last)reply(last,lastSource);
+  };
   $('ask').onsubmit = async e => {
     e.preventDefault();
     const question = $('question').value.trim();
@@ -301,6 +335,25 @@ function assistant(run) {
     const provider = modelRoute.value;
     const intent = classify(question);
     const id = ++request;
+    const current=load(run.order.key);
+    const direct=orderAnswer(current,question,lang.value);
+    const online=navigator.onLine && provider!=='rules' && provider!=='local';
+    if(direct || (online && !['service','policy','unknown'].includes(intent))){
+      answer.textContent='Checking this shipment and staff guides...';
+      try {
+        const response=direct || await askStaff(question,lang.value,provider,current);
+        if(id!==request || !answer.isConnected)return;
+        const source=direct?'Shipment record':(response.citations||[]).map(c=>c.ref).join(', ')||'Staff review';
+        const route=direct?'rules':response.models?.draft||'escalation';
+        logRoute(run.order.key,'Store question',route,[],response.trace?.runId);
+        reply({text:response.answer,source},route).click();
+        return;
+      } catch {
+        if(id!==request || !answer.isConnected)return;
+        reply(intent||'unknown','rules').click();
+        return;
+      }
+    }
     let result = {intent:intent || 'unknown', source:!intent || intent==='unknown' ? 'escalation':'rules'};
     if (intent !== 'unknown' && navigator.onLine && provider !== 'rules') {
       answer.textContent = 'Finding a guide…';
@@ -321,14 +374,16 @@ function showActivity() {
   if (!read('activity')) write('activity',run.order.key);
   const events = run.events;
   const count = kind => events.filter(e => e.kind === kind).length;
-  const blocked = Object.values(run.misses).reduce((a,b)=>a+b,0);
+  const blocked = Math.max(count('blocked'),Object.values(run.misses).reduce((a,b)=>a+b,0));
   const state = run.mode === 'database'?'Database':run.mode === 'session'?'Server session':'Local only';
   const queued = events.length - (run.sent?.length || 0);
+  const status = run.done?'Handover complete':run.received||count('received')?'Received at store · awaiting pickup':run.package?'Packed · awaiting store receipt':events.length?'Packing in progress':'Awaiting factory scan';
   const metrics = [[blocked,'Packing blocks'],[count('misrouted'),'Wrong store scans'],[count('held'),'Pickup blocks'],[count('completed'),'Handovers']];
   layout('04 / Activity','Order history',`<div class="grid"><div class="card">
     <label>Shipment<select id="shipment">${all.map(r=>`<option value="${r.order.key}" ${r.order.key===run.order.key?'selected':''}>${r.order.id} · ${r.order.store}</option>`).join('')}</select></label>
+    <div class="notice" id="orderStatus"><b>${status}</b>${run.order.id} · ${run.order.store}</div>
     <div class="metrics">${metrics.map(([v,label])=>`<div class="metric"><b>${v}</b>${label}</div>`).join('')}</div>
-    <div class="actions"><button id="sync">Refresh activity</button></div>
+    <div class="actions"><button id="sync">Refresh activity</button><a class="button plain" href="/help.html">Ask about this order</a></div>
     <p style="margin-top:12px"><small>${state} · ${queued} pending. Counts include repeated attempts. Times use device clocks.</small></p>
     ${run.package?'<details><summary>Show package QR</summary><div class="qr">'+qr(run.package)+'</div></details>':''}</div>
     <section class="card"><h2>Scan log</h2>
@@ -377,19 +432,31 @@ async function camera(handle) {
       await stop();
       if (captureId === id+1) attempt(handle,raw);
     };
+    if(page()==='store')$('hint').textContent='Enlarge the QR on the phone. Center all four edges in the camera and move closer slowly.';
     let lastAttempt = performance.now();
-    await device.start({facingMode:'environment'},{fps:10},accept,() => {
+    const config={fps:10,videoConstraints:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}};
+    const scanCenter=() => {
       if (id !== captureId || performance.now()-lastAttempt < 800) return;
       lastAttempt = performance.now();
       const video = document.querySelector('#reader video');
       if (!video?.videoWidth) return;
       const canvas = document.createElement('canvas');
-      canvas.width = Math.min(640,video.videoWidth);
-      canvas.height = Math.round(canvas.width * video.videoHeight / video.videoWidth);
-      canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
-      const raw = qrFromCanvas(canvas);
-      if (raw) accept(raw);
-    });
+      const w=video.videoWidth,h=video.videoHeight;
+      for(const ratio of [1,0.55]){
+        const size=Math.min(w,h)*ratio;
+        canvas.width=canvas.height=Math.min(840,Math.round(size*1.6));
+        canvas.getContext('2d').drawImage(video,(w-size)/2,(h-size)/2,size,size,0,0,canvas.width,canvas.height);
+        const raw=qrFromCanvas(canvas);
+        if(raw){accept(raw);return;}
+      }
+    };
+    try { await device.start({facingMode:'environment'},config,accept,scanCenter); }
+    catch(error){
+      if(id!==captureId || error?.name==='NotAllowedError')throw error;
+      const cameras=await Html5Qrcode.getCameras();
+      if(!cameras.length || id!==captureId)throw error;
+      await device.start(cameras[0].id,{fps:10},accept,scanCenter);
+    }
     if (id !== captureId && device.isScanning) await device.stop();
   } catch {
     if (id === captureId) $('hint').textContent = 'Camera unavailable. Allow access over HTTPS, upload an image or type the code.';
@@ -457,3 +524,9 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('pagehide',stop);
 render();
 flush();
+if(page()==='activity' && read('activity'))sync(read('activity'));
+setInterval(()=>{
+  if(document.hidden || !navigator.onLine)return;
+  if(page()==='activity' && read('activity') && !document.querySelector('main details[open]'))sync(read('activity'));
+  if(page()==='store' && $('syncedPackage')?.hidden)$('syncedPackage')?.refresh?.();
+},5000);

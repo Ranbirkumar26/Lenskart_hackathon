@@ -42,13 +42,15 @@
 
 <p class="hint" id="hint">Type English, Hindi or Kannada using English letters or native script. Choose the language for the answer and audio.</p>
 
+<label id="contextLabel" hidden>Demo shipment <select id="context" style="max-width:100%;padding:8px"></select><br><small>Online questions can include the selected demo shipment and correction counts.</small></label>
 <div class="ask"><input id="q" aria-label="Question" placeholder="Type your question" maxlength="500"><button id="send">Ask</button></div>
 <div class="suggest" id="suggest"></div>
 
 <div id="log"></div>
 
 <script src="/voice/reply.js?v=18"></script>
-<script>
+<script type="module">
+import {askStaff} from '/journey/questions.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const settings = JSON.parse(localStorage.getItem('packcheck.v1') || '{}');
@@ -60,6 +62,21 @@ const SUGGEST = {
   kn: ['ಆರ್ಡರ್ 1043 ಏಕೆ ನಿಲ್ಲಿಸಲಾಯಿತು?', 'ಕೆಂಪು ಸ್ಕ್ರೀನ್ ಬಂದರೆ ಏನು ಮಾಡಬೇಕು?'],
 };
 let request=0;
+const orders=()=>Object.keys(localStorage).filter(k=>k.startsWith('saathi.v1.run.')).map(k=>JSON.parse(localStorage.getItem(k))).filter(r=>r?.order);
+const select=$('context');
+const currentOrders=orders();
+select.add(new Option('General staff questions',''));
+for(const run of currentOrders)select.add(new Option(run.order.id+' · '+run.order.store,run.order.key));
+$('contextLabel').hidden=!currentOrders.length;
+select.value=JSON.parse(localStorage.getItem('saathi.v1.activity')||'null')||'';
+select.onchange=()=>{request++;replyAudio.stop();};
+function selected(question){
+  const all=orders(),q=question.toUpperCase();
+  const explicit=all.find(r=>q.split(/[^A-Z0-9_.+-]+/).some(token=>token.replace(/\.$/,'')===r.order.id));
+  if(explicit)select.value=explicit.order.key;
+  if(!explicit && /\bORD[ -]?\d{4}\b|\border\s+10\d{2}\b/i.test(question))return null;
+  return explicit||all.find(r=>r.order.key===select.value);
+}
 function setLang(l){
   request++; replyAudio.stop();
   lang = l; localStorage.setItem('packcheck.lang', l);
@@ -80,12 +97,10 @@ async function ask(question){
   add(esc(question), 'q');
   const pending = add('<span class="meta">Looking through the SOPs and the check log</span>', 'a');
   try {
-    const r = await fetch('/api/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ question, lang, provider }) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || r.status);
+    const j=await askStaff(question,language,provider,selected(question));
     pending.className = 'bubble a' + (j.refused ? ' refused' : '');
     pending.innerHTML = esc(j.answer) +
-      `<div class="meta">${j.refused ? 'Not answered: nothing in the SOPs or check log backs this up.' : 'Fact-checked against these sources by a second model:'}<br>` +
+      `<div class="meta">${j.refused ? 'Not answered: nothing in the SOPs or check log backs this up.' : j.local ? 'From the selected shipment record' : 'Fact-checked against these sources by a second model:'}<br>` +
       (j.citations || []).map(c => `<span class="chip">${esc(c.ref)}</span>`).join('') +
       (j.searchedWith && !j.refused ? `<br>SOPs searched with ${esc({ elasticsearch: 'Elasticsearch', supabase: 'Postgres (pgvector)', keyword: 'keyword fallback' }[j.searchedWith] || j.searchedWith)}` : '') +
       (j.trace ? `<br>LangSmith run ${esc(j.trace.runId.slice(0,8))} in ${esc(j.trace.project)}` : '') + '</div>';

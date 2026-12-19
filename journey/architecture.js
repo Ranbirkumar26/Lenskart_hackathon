@@ -37,7 +37,7 @@ function system() {
     lane('B / Store guide','LangGraph · Typed questions',[
       node('INPUT','Staff question','Type a question or choose a guide shortcut. Shortcuts stay on the device.'),
       node('SCREEN','Local topic rules','Escalate flagged medical questions.'),
-      node('ROUTE','Choose guide topic','Try configured Bedrock models, direct APIs or a local CPU service.'),
+      node('ROUTE','Choose guide topic','Read exact shipment facts locally. Retrieve staff procedures and verify free-form answers with the selected demo shipment.'),
       node('GUARD','Allowlisted result','Return a topic or escalate. The device combines it with the order and guide.')
     ])+`</div><div class="notice"><b>Configured model routes</b>${esc(routes)}<br><small>Configuration does not prove a successful call. See Agents and runs for recorded attempts.</small></div><p class="serviceNote">Shipment sync uses its own activity API. See <a class="textlink" href="#scale">Proposed scale</a> for a future design with Kafka and Elasticsearch.</p>`;
 }
@@ -54,7 +54,7 @@ function agents() {
     <details open><summary>Routing and limits</summary><p>Choose a preferred route under Store, then Model routing. The topic router allows up to 3.5 seconds per attempt within an 8.2 second budget. Shortcuts use no model.</p></details>
     <details><summary>OCR and human review</summary><p>The SKU reader proposes drafts at a minimum character score of 0.75. Lower scores use Tesseract. Both require a person to confirm. No OCR score authorizes dispatch.</p></details>
     <details><summary>Original packing station</summary><p>The separate station runs a LangGraph flow for intake, optional cloud vision, deterministic matching, evaluation and logging. Low-confidence reads go to supervisor review.</p><a class="button plain" href="../index.html">Open packing station</a></details>
-    <details><summary>Original help bot</summary><p>English, Hindi and Kannada questions can use Roman letters or native script. The help graph normalizes the question for English SOP and check log search, grades the draft, then displays and reads the verified answer in the selected language. These runs are separate from this shipment guide.</p><a class="button plain" href="../help.html">Open help bot</a></details>
+    <details><summary>Staff Q&A</summary><p>English, Hindi and Kannada questions can use Roman letters or native script. The help graph normalizes the question for English SOP and check log search, grades the draft, then displays and reads the verified answer in the selected language. Store and Staff Q&A can use the selected shipment as additional evidence.</p><a class="button plain" href="../help.html">Open help bot</a></details>
     </section></div>`;
 }
 const tabs=[...document.querySelectorAll('nav a')].map(a=>a.hash.slice(1));

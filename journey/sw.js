@@ -1,7 +1,7 @@
 // Only cache the static files listed for this scope. Never cache API traffic.
 const station = self.registration.scope === self.location.origin + '/';
 const prefix = station ? 'saathi-station-' : 'saathi-journey-';
-const version = prefix + 'v18';
+const version = prefix + 'v19';
 const stationAssets = [
   '/index.html','/app.js','/match.js','/style.css',
   ...['barlow-condensed-latin-600','barlow-condensed-latin-700','barlow-condensed-latin-800',
@@ -10,7 +10,7 @@ const stationAssets = [
 const journeyAssets = [
   '/ocr/reader.js','/ocr/weights.json','/vendor/qrcode.js','/vendor/jsQR.js',
   ...['telemetry.js','printed.js','architecture.html','architecture.css','architecture.js','flow.js',
-      'graph-snapshot.js','index.html','explore.html','main.js','scan.js','order.js','advice.js',
+      'graph-snapshot.js','index.html','explore.html','main.js','scan.js','order.js','advice.js','questions.js',
       'screen.css','manifest.webmanifest','icon.svg'].map(f=>'/journey/'+f)
 ];
 const assets = [

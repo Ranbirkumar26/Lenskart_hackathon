@@ -126,3 +126,35 @@ test('Roman-script store questions work across languages',()=>{
   assert.equal(classify('enadru tappu aagideya'),'history');
   assert.equal(classify('lens se sir dard ho raha hai'),'unknown');
 });
+
+test('the original laptop can receive a compact camera QR after a partial sync',async()=>{
+  const {dispatchQR}=await import('../journey/order.js');
+  const o=createOrder({...data,id:'LK_TEST-01'});
+  const desk=start(o),phone=start(o);
+  check(phone,'WRONG');
+  reconcile(desk,phone.events);
+  stages.forEach(k=>check(phone,o[k]));
+  const qr=dispatchQR(phone.package);
+  assert.match(qr,/^[A-Z0-9$:._+-]+$/);
+  assert.deepEqual(decode(qr,true),decode(phone.package,true));
+  assert.throws(()=>decode(qr,false));
+  assert.ok(receive(desk,qr,o.store).ok);
+  assert.equal(desk.misses.frame,1);
+  assert.equal(desk.package,phone.package);
+  assert.throws(()=>receive(desk,qr.replace('LK$TEST','LK$OTHER'),o.store));
+});
+
+test('retrieve shipment data in the reply language and leave SOP questions to search',async()=>{
+  const {orderAnswer,snapshot,evidence}=await import('../journey/questions.js');
+  const run=receive(null,pack().package,order.store).run;
+  assert.match(orderAnswer(run,'what is my order status','hi').answer,/स्टोर/);
+  assert.match(orderAnswer(run,'which store','kn').answer,/DEL.9/);
+  assert.match(orderAnswer(run,'what is my frame code','en').answer,/F-12/);
+  assert.equal(orderAnswer(run,'what is a progressive lens','hi'),null);
+  assert.equal(orderAnswer(run,'laal screen pe kya karu','hi'),null);
+  assert.match(evidence(snapshot(run)).text,/Progressive/);
+  assert.throws(()=>evidence({...snapshot(run),frame:'bad input'}));
+  assert.doesNotMatch(orderAnswer(run,'status of LK-999','en').answer,/DEL.9/);
+  handover(run,order.store,order.id);
+  assert.match(orderAnswer(run,'status','en').answer,/complete/);
+});

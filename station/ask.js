@@ -1,3 +1,4 @@
+import { evidence } from '../journey/questions.js';
 import { preferredRoute } from '../lib/providers.js';
 import { askGraph, LANGS } from '../lib/askGraph.js';
 import { body, runGraph, tracing, send, background } from '../lib/http.js';
@@ -12,8 +13,11 @@ export default async function handler(req, res) {
     if (!question) return send(res, 400, { error: 'question required' });
     const lang = Object.hasOwn(LANGS,b.lang) ? b.lang : 'en';
     const provider = preferredRoute(b.provider);
+    let shipment;
+    try { shipment=evidence(b.shipment); }
+    catch { return send(res,400,{error:'Invalid demo shipment'}); }
     const t0 = Date.now();
-    const { out, runId } = await runGraph(askGraph, { question, lang, provider }, ['help-bot', lang]);
+    const { out, runId } = await runGraph(askGraph, { question, lang, provider, shipment }, ['help-bot', lang]);
     // Logged for the drift dashboard (refusals and grounding by language). Never delays the answer.
     const ask = { question_en: String(out.qEnglish || question).slice(0, 500), lang, refused: !!out.refused, grounded: !!out.grounded,
       backend: out.backend || null, provider:out.draftedBy || provider, latency_ms: Date.now() - t0, run_id: runId };
