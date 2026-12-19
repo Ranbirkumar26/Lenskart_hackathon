@@ -1,7 +1,7 @@
-import { body, send } from '../lib/http.js';
+import { body, send, runGraph } from '../lib/http.js';
 import { sb } from '../lib/db.js';
-import { generateJson, has } from '../lib/llm.js';
-import { intents } from '../journey/advice.js';
+import { preferredRoute } from '../lib/providers.js';
+import { storeGraph } from '../lib/storeGraph.js';
 import { stages, uuid } from '../journey/order.js';
 
 // A random shipment key scopes each synthetic demo log. No order or product data is synced.
@@ -15,15 +15,13 @@ function safeEvent(e) {
 export default async function handler(req,res) {
   if (req.method !== 'POST') return send(res,405,{error:'POST only'});
   try {
-    const {key,events,question} = await body(req);
+    const {key,events,question,provider} = await body(req);
     if (typeof question === 'string') {
-      // Optional routing only. Product facts and answers remain on the device.
-      if (!has.openai() && !has.gemini()) return send(res,200,{intent:'unknown'});
-      const {data} = await generateJson({
-        system:'Classify an eyewear store question. Return JSON with only intent: history (packing errors), frame (model), lens (explain lens features), policy (price or warranty), service (repairs or returns), or unknown (medical advice or other).',
-        prompt:question.slice(0,300),maxTokens:150
-      });
-      return send(res,200,{intent:intents.includes(data.intent) ? data.intent : 'unknown'});
+      if (!question.trim() || question.length > 300) return send(res,400,{error:'Use 1 to 300 characters'});
+      const {out,runId} = await runGraph(storeGraph, {
+        question:question.trim(), preference:preferredRoute(provider)
+      }, ['store-guide']);
+      return send(res,200,{intent:out.intent,source:out.source,attempts:out.attempts,runId});
     }
     if (typeof key !== 'string' || !uuid.test(key) || !Array.isArray(events) || events.length > 100 || !events.every(safeEvent))
       return send(res,400,{error:'Invalid shipment events'});

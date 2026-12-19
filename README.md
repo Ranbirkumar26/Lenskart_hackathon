@@ -1,25 +1,29 @@
-# Packing Check
+# Saathi and Packing Check
+
+Open **/journey/index.html** for the factory-to-store demo. The Architecture link opens live workflow, system and agent views. See the [rehearsal](docs/saathi-demo.md), [model setup](docs/model-setup.md) and [trained OCR results](ocr/README.md). Run locally with Node 20 or newer using `npm ci` then `node scripts/dev-server.mjs 3000`.
+
+## Original Packing Check station
 
 Hackathon demo for the Lenskart Vision Hack, Track 07 (staff assistance).
 
 A phone becomes a packing station. The packer scans the order slip, then the frame, then the lens, and the screen only ever shows the next step. If the frame or lens doesn't match the slip, the order is blocked on a red screen that names the item to swap.
 
-When a label won't scan, the AI reads it from a photo (OpenAI or Gemini, switch in Settings). With no network, Tesseract reads it on the phone instead.
+When a label won't scan, the AI reads it from a photo (Claude or GPT, switch in Settings). With no network, Tesseract reads it on the phone instead.
 
 Every order and SKU is mock data from `data.js`. The rupees-saved figure is an assumption, and you can change it in Settings.
 
 ## How it works
 
 - The station (`index.html`) applies barcode scans on the phone straight away and logs them to the server in the background. Photo reads go through the agent graph.
-- The agent graph (`lib/checkGraph.js`, served at `/api/check`) is built with LangGraph.js. Intake cleans up the input. The vision agent reads the label with OpenAI, then Gemini if OpenAI fails. The rules agent compares the item to the order with fixed rules, so the AI never decides pass or fail. The eval agent scores confidence, and anything under 0.85 waits for a person before it is logged.
-- If a provider times out, the other one takes over. If both fail, the phone reads the label itself. If the server can't be reached at all, the phone keeps checking with its own copy of the rules.
+- The agent graph (`lib/checkGraph.js`, served at `/api/check`) is built with LangGraph.js. Intake cleans up the input. The vision agent reads the label with a configured Claude or GPT route. The rules agent compares the item to the order with fixed rules, so the AI never decides pass or fail. The eval agent scores confidence, and anything under 0.85 waits for a person before it is logged.
+- If a provider times out, the other one takes over. If cloud readers fail, the phone reads the label itself. If the server can't be reached at all, the phone keeps checking with its own copy of the rules.
 - The supervisor page (`supervisor.html`, `/api/review`) is where someone approves or rejects the AI reads it wasn't sure about. It also raises a drift alert when more than 20% of reviewed reads get rejected.
 - The help bot (`help.html`, `lib/askGraph.js`, `/api/ask`) translates the question to English and searches the mock SOPs plus the live check log (pgvector and keyword search, merged by rank). It answers with citations, a second model checks each claim, and the answer goes back out in Hindi or Kannada. If the sources don't back the answer up, it refuses.
-- Voice: hold to talk. Speech-to-text is `/api/stt` (gpt-transcribe, Gemini as fallback). Text-to-speech is `/api/tts` (gpt-4o-mini-tts, then Gemini TTS, then the phone's own voice).
+- Voice: hold to talk. Speech-to-text is `/api/stt` (gpt-4o-mini-transcribe, Gemini as fallback). Text-to-speech is `/api/tts` (gpt-4o-mini-tts, then Gemini TTS, then the phone's own voice).
 - Every graph run is traced in LangSmith once its env vars are set, and the help bot shows the run id.
 - The database is Supabase project `packing-check-demo` on the free tier in Mumbai (ap-south-1), at your own Supabase project URL. The schema is in `supabase/schema.sql`. The 10 mock SOP docs are already loaded, and their embeddings get filled in on the first question.
 - Without database keys the app runs in memory. Everything works, but it forgets on restart.
-- The drift page (`drift.html`, `/api/drift`) shows how often a person rejects the AI's photo reads, by day and by reader (OpenAI, Gemini, phone OCR), how sure the AI is compared with the baseline, which items get swapped for which, and help bot refusals by language. The two weeks before today are a synthetic baseline (station `seed`, order ids ORD-5xxx), labelled as such on the page. "Run drift drill" makes the alert fire on purpose. "Export rejected reads" downloads the labelled set for retraining.
+- The drift page (`drift.html`, `/api/drift`) shows how often a person rejects the AI's photo reads, by day and by reader (Bedrock Claude, Claude API, OpenAI, historical Gemini, phone OCR), how sure the AI is compared with the baseline, which items get swapped for which, and help bot refusals by language. The two weeks before today are a synthetic baseline (station `seed`, order ids ORD-5xxx), labelled as such on the page. "Run drift drill" makes the alert fire on purpose. "Export rejected reads" downloads the labelled set for retraining.
 - Kafka (switch `KAFKA_ENABLED`): after each check, review and bot question is saved in Postgres and the reply has gone out, a copy is published to `packing.checks`, `packing.reviews` or `packing.asks`. Publishing gives up after 1.5 seconds and never fails a scan.
 - The drain consumer (`lib/consumer.js`) reads the stream for a few seconds, writes to Elasticsearch, then commits. Vercel can't hold a long-lived consumer, so the drift page calls it every 15 seconds while open. Document ids are row ids, so a replay never double counts, and a check event never undoes a review indexed before it.
 - Elasticsearch (switch `SEARCH_BACKEND=elastic`): the bot searches the SOPs with BM25 and kNN merged by reciprocal rank fusion, then falls back to Supabase, then to keyword search. The reply says which one answered (`searchedWith`). Indexes are created and the SOPs loaded on first use. The check log the bot cites still comes from Postgres, because the stream is a few seconds behind and "why was 1043 just blocked" needs the latest row.
@@ -35,15 +39,15 @@ Every order and SKU is mock data from `data.js`. The rupees-saved figure is an a
 
 ## Deploy
 
-The repo is connected to Vercel, so a push to `main` redeploys https://packing-check-iamai26.vercel.app.
+The existing deployment is https://packing-check-iamai26.vercel.app. Verify the Vercel project and branch before promoting a build. See [model setup](docs/model-setup.md) for Bedrock, direct API and local instructions.
 
 Add these in Vercel under Project, Settings, Environment Variables. Add them yourself and never paste keys into chat.
 
-- `OPENAI_API_KEY`, `GEMINI_API_KEY`
+- `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` for optional direct calls. `GEMINI_API_KEY` remains optional for legacy voice fallback.
 - `SUPABASE_URL` = `https://<your-project-ref>.supabase.co`
 - `SUPABASE_SERVICE_ROLE_KEY`, from Supabase, Project Settings, API keys (the secret key, server only)
 - `LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT=packing-check`
-- Optional model overrides: `OPENAI_MODEL` (default gpt-6-luna), `GEMINI_MODEL` (gemini-flash-latest), `OPENAI_STT_MODEL` (gpt-transcribe), `OPENAI_TTS_MODEL` (gpt-4o-mini-tts, which OpenAI retires on 6 Jan 2027), `GEMINI_TTS_MODEL`
+- Optional model overrides: `OPENAI_MODEL` (default gpt-4.1-mini), `GEMINI_MODEL` (gemini-flash-latest), `OPENAI_STT_MODEL` (gpt-4o-mini-transcribe), `OPENAI_TTS_MODEL` (gpt-4o-mini-tts, which OpenAI retires on 6 Jan 2027), `GEMINI_TTS_MODEL`
 
 Scale path (all optional, each off unless set):
 
@@ -51,7 +55,7 @@ Scale path (all optional, each off unless set):
 - Elasticsearch: `SEARCH_BACKEND=elastic`, `ELASTIC_URL` (the project endpoint), `ELASTIC_API_KEY` (the encoded key).
 - To switch either one off on stage, set `KAFKA_ENABLED=false` or `SEARCH_BACKEND=supabase` and redeploy. Nothing else changes.
 
-Then redeploy and open `/api/health`. `/api/health?deep=1` also connects to Kafka and lists the `packing.*` topics, and pings Elasticsearch. It should say `db: supabase`, with `openai`, `gemini` and `langsmith` all true.
+Then redeploy and open `/api/health`. `/api/health?deep=1` also connects to Kafka and lists the `packing.*` topics, and pings Elasticsearch. Confirm the intended database and enabled providers. Backend status alone does not test model inference.
 
 Vercel login is off for production so judges can open the link. Turn it back on after the event.
 

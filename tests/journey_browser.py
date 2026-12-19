@@ -79,7 +79,7 @@ def run(browser):
     store.fill("#question", "Can I get a refund?")
     store.press("#question", "Enter")
     expect(store.locator("#answer")).to_contain_text("service desk")
-    store.click("summary")
+    store.get_by_text("Identify a frame label", exact=True).click()
     image(store, frame, "#frameImage")
     expect(store.locator("#frameResult")).to_contain_text("matte black")
     narrow(store)
@@ -92,7 +92,15 @@ def run(browser):
     store.click("#next")
     image(store, packet)
     expect(store.locator("#notice")).to_contain_text("Already handed over")
-    print("Offline label scans, correction, receiving, advice and pickup passed")
+    store.click(".archLink")
+    expect(store.locator("#diagram")).to_contain_text("Recorded packing blocks · 1")
+    for tab in ("system","agents"):
+        store.click(f"nav a[href='#{tab}']")
+        narrow(store)
+    expect(store.locator("#diagram")).to_contain_text("Local rules")
+    store.click("#back")
+    expect(store.locator("h1")).to_contain_text("Receive a package")
+    print("Offline label scans, correction, receiving, advice, pickup and diagrams passed")
     for page in (factory, store):
         page.click("a[href='#activity']")
         with page.expect_response("**/api/journey") as response:
@@ -126,6 +134,7 @@ def test_reader(browser):
     }""")
     image(page, base64.b64decode(png))
     expect(page.locator("#raw")).to_have_value("FRM-E14567-BLK")
+    expect(page.locator("#notice")).to_contain_text("SKU reader")
     expect(page.locator("h1")).to_contain_text("frame")
     # Exercise the live camera path by streaming a QR into getUserMedia.
     page.evaluate("""() => {

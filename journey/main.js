@@ -1,3 +1,5 @@
+import { proposeLabel } from './printed.js';
+import { logRoute, routeName } from './telemetry.js';
 import { readImage, qrFromCanvas } from './scan.js';
 import { createOrder, start, code, check, receive, handover, decode, encode, stages, names, types, reconcile } from './order.js';
 import { classify, advise } from './advice.js';
@@ -27,7 +29,7 @@ if ('serviceWorker' in navigator) {
 const requests = new Set();
 async function api(data) {
   const response = await fetch('/api/journey',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(data),signal:AbortSignal.timeout(7000)});
+    body:JSON.stringify(data),signal:AbortSignal.timeout(data.question ? 11000 : 7000)});
   if (!response.ok) throw Error('Service unavailable');
   return response.json();
 }
@@ -206,11 +208,14 @@ function store() {
     <aside class="card"><div class="eyebrow">Store assistant · ${o.id}</div><h2>Ask about this order</h2>
     <label>Reply language<select id="language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select></label>
     <div class="actions">${Object.entries({history:'Packing history',lens:'Explain lens',frame:'Frame details',policy:'Price and warranty',service:'After-sales'}).map(([topic,name])=>`<button class="plain" data-topic="${topic}">${name}</button>`).join('')}</div>
+    <details><summary>Model routing</summary>
+      <label>Preferred route<select id="modelRoute">${['auto','bedrock','bedrock-gpt','claude','openai','local','rules'].map(id=>`<option value="${id}">${routeName(id)}</option>`).join('')}</select></label>
+      <small>Automatic tries configured Bedrock models first. Other cloud choices set a preference with fallback. Local CPU stays on the app server. Local rules stay on this device.</small></details>
     <form id="ask"><div class="actions"><input aria-label="Question" id="question" placeholder="Was anything corrected?" required maxlength="300"><button>Ask</button></div></form>
     <div id="answer" class="notice" role="status"></div>
     <details><summary>Identify a frame label</summary><p>Scan or photograph the printed frame SKU to compare it with the order.</p><div class="actions"><button id="frameScan">Scan frame</button><button id="frameImage" class="plain">Read photo</button></div>
     <form id="frameCheck"><input id="frameCode" aria-label="Frame code" placeholder="Frame SKU" required><div class="actions"><button>Check frame</button></div></form><div class="notice" id="frameResult"></div></details>
-    <p style="margin-top:14px"><small>Demo guidance only. Unrecognized questions may be sent online for topic matching. Keep personal details out.</small></p></aside></div>`);
+    <p style="margin-top:14px"><small>Demo guidance only. Typed questions may be sent online for topic matching. Shortcuts work offline. Keep personal details out.</small></p></aside></div>`);
   $('next').onclick = () => {write('store',null); render();};
   if (!run.done) bindReader(raw => {
     const latest = load(o.key);
@@ -234,12 +239,15 @@ function store() {
 function assistant(run) {
   const lang = $('language'), answer = $('answer');
   lang.value = read('lang') || 'en';
-  let last, request = 0;
-  function reply(intent) {
+  const modelRoute = $('modelRoute');
+  modelRoute.value = read('route') || 'auto';
+  modelRoute.onchange = () => {write('route',modelRoute.value); request++; if (last) reply(last,lastSource);};
+  let last, lastSource, request = 0;
+  function reply(intent,route = 'guide') {
     request++;
-    last = intent;
+    last = intent; lastSource = route;
     const {text,source} = advise(run,intent,lang.value,window.CATALOG);
-    answer.innerHTML = `<span lang="${lang.value}">${esc(text)}</span><small>${source} · ${run.order.id}</small>`;
+    answer.innerHTML = `<span lang="${lang.value}">${esc(text)}</span><small>${source} · ${run.order.id} · ${routeName(route)}</small>`;
     if ('speechSynthesis' in window) {
       const speak = document.createElement('button');
       speak.textContent = 'Read aloud'; speak.className = 'plain';
@@ -253,19 +261,27 @@ function assistant(run) {
       answer.append(speak);
     }
   }
-  document.querySelectorAll('[data-topic]').forEach(btn => btn.onclick = () => reply(btn.dataset.topic));
-  lang.onchange = () => {write('lang',lang.value); if (last) reply(last);};
+  document.querySelectorAll('[data-topic]').forEach(btn => btn.onclick = () => {
+    logRoute(run.order.key,'Store guide','guide');
+    reply(btn.dataset.topic);
+  });
+  lang.onchange = () => {write('lang',lang.value); if (last) reply(last,lastSource);};
   $('ask').onsubmit = async e => {
     e.preventDefault();
     const question = $('question').value.trim();
-    let intent = classify(question);
-    if (!intent && navigator.onLine) {
-      const id = ++request;
+    if (!question) return;
+    const provider = modelRoute.value;
+    const intent = classify(question);
+    const id = ++request;
+    let result = {intent:intent || 'unknown', source:!intent || intent==='unknown' ? 'escalation':'rules'};
+    if (intent !== 'unknown' && navigator.onLine && provider !== 'rules') {
       answer.textContent = 'Finding a guide…';
-      try {intent = (await api({question})).intent;} catch {}
+      try {result = await api({question,provider});}
+      catch {result.attempts = [{provider,status:'unreachable'}];}
       if (id !== request || !answer.isConnected) return;
     }
-    reply(intent || 'unknown');
+    logRoute(run.order.key,'Store question',result.source,result.attempts,result.runId);
+    reply(result.intent,result.source);
   };
   reply('history');
 }
@@ -305,7 +321,7 @@ function bindReader(handle,photo=false) {
   $('scan').onclick = () => camera(handle);
   $('upload').onclick = () => upload(handle,photo?$('raw'):null);
 }
-let reader, captureId = 0, worker;
+let reader, captureId = 0;
 async function stop() {
   captureId++;
   const device = reader;
@@ -371,22 +387,16 @@ function upload(handle,input) {
       }
       $('hint').textContent = 'Reading printed text on this device…';
       try {
-        worker ||= window.Tesseract.createWorker('eng',1,{
-          workerPath:new URL('../vendor/worker.min.js',location.href).href,
-          corePath:new URL('../vendor/tess-core',location.href).href,
-          langPath:new URL('../vendor/lang',location.href).href
-        });
-        const {data} = await (await worker).recognize(file);
+        const draft = await proposeLabel(file,()=>id !== captureId);
         if (id !== captureId) return;
-        const candidates = code(data.text).match(/[A-Z0-9][A-Z0-9._+-]{1,31}/g) || [];
-        const detected = candidates.find(t => /\d/.test(t)) || candidates[0];
-        if (!detected) throw Error();
+        const key = read(page() === 'factory' ? 'factory':'store');
+        logRoute(key,'Printed label',draft.source,draft.attempts);
+        if (!draft.text) throw Error();
         await stop();
-        input.value = detected;
+        input.value = draft.text;
         input.focus();
-        notice('Confirm the label','Check the detected text before continuing.');
+        notice('Confirm the label',routeName(draft.source)+'. Check the detected text before continuing.');
       } catch {
-        worker = null;
         if (id === captureId) $('hint').textContent = 'Could not read the text. Enter the printed code manually.';
       }
     }
@@ -396,6 +406,7 @@ function upload(handle,input) {
 
 function render() {
   const view = page();
+  document.querySelector('.archLink').href = 'architecture.html?from='+view;
   document.querySelectorAll('nav a').forEach(a => {
     if (a.hash === '#'+(view==='labels'?'order':view)) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');

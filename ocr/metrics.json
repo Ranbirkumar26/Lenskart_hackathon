@@ -1,0 +1,23 @@
+{
+  "training": {
+    "seed": 1945,
+    "rendered": 1800,
+    "segmented_glyphs": 21384,
+    "epochs": 16,
+    "model_bytes": 175497
+  },
+  "new_labels": {
+    "labels": 120,
+    "exact": 108,
+    "offered": 87,
+    "offered_exact": 87,
+    "tesseract_exact": 102
+  },
+  "unseen_fonts": {
+    "labels": 120,
+    "exact": 98,
+    "offered": 92,
+    "offered_exact": 85,
+    "tesseract_exact": 108
+  }
+}

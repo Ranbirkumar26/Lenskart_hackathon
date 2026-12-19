@@ -1,3 +1,4 @@
+import { preferredRoute } from '../lib/providers.js';
 import { checkGraph } from '../lib/checkGraph.js';
 import { body, runGraph, tracing, send, background } from '../lib/http.js';
 import { publish, checkEvent, TOPICS } from '../lib/events.js';
@@ -12,7 +13,7 @@ export default async function handler(req, res) {
     const input = {
       code: b.code ? String(b.code).slice(0, 64) : undefined, clientText: b.clientText ? String(b.clientText).slice(0, 500) : undefined,
       imageDataUrl: b.imageDataUrl, source: b.source || 'barcode', orderId: b.orderId || null, step: b.step || 'slip',
-      provider: b.provider === 'gemini' ? 'gemini' : 'openai', station: b.station || 'lab-1', startedAt: Date.now(),
+      provider: preferredRoute(b.provider), station: b.station || 'lab-1', startedAt: Date.now(),
     };
     const { out, runId } = await runGraph(checkGraph, input, ['packing-check', input.source]);
     if (out.row) background(publish(TOPICS.checks, checkEvent(out.row, { trace_id: runId })));

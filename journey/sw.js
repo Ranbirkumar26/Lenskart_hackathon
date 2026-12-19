@@ -1,6 +1,7 @@
 // Only controls /journey/. Other stations and API responses are never cached.
-const version = 'saathi-journey-v3';
+const version = 'saathi-journey-v6';
 const assets = [
+  '../ocr/reader.js','../ocr/weights.json','./telemetry.js','./printed.js','./architecture.html','./architecture.css','./architecture.js',
   './index.html','./main.js','./scan.js','./order.js','./advice.js','./screen.css','./manifest.webmanifest','./icon.svg',
   '../data.js','../vendor/qrcode.js','../vendor/jsQR.js','../vendor/html5-qrcode.min.js','../vendor/tesseract.min.js',
   '../vendor/worker.min.js','../vendor/lang/eng.traineddata.gz',

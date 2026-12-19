@@ -55,8 +55,10 @@
   <h2>Settings</h2>
   <label>Who reads torn labels
     <select id="provider">
-      <option value="openai">OpenAI</option>
-      <option value="gemini">Gemini</option>
+      <option value="auto">Automatic · Bedrock first</option>
+      <option value="bedrock">Claude via Bedrock</option>
+      <option value="claude">Claude API</option>
+      <option value="openai">GPT API</option>
     </select>
   </label>
   <label class="row"><input type="checkbox" id="forceOffline"> Read labels on this phone only (no AI)</label>

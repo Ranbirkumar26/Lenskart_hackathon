@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { BedrockRuntimeClient } from '@aws-sdk/client-bedrock-runtime';
+import { generate, generateJson } from '../lib/llm.js';
+import { plan, preferredRoute } from '../lib/providers.js';
+import { storeGraph } from '../lib/storeGraph.js';
+import { readerOf } from '../lib/drift.js';
+
+const vars = ['BEDROCK_CLAUDE_MODEL_ID','BEDROCK_GPT_MODEL_ID','ANTHROPIC_API_KEY','OPENAI_API_KEY','LOCAL_LLM_URL'];
+const clear = () => vars.forEach(key=>delete process.env[key]);
+test.beforeEach(()=>{
+  clear();
+  process.env.BEDROCK_REGION = 'us-east-1';
+  process.env.LANGSMITH_TRACING='false';
+  process.env.LANGCHAIN_TRACING_V2='false';
+});
+const fakeJson = obj => new Response(JSON.stringify(obj),{status:200});
+test('only enabled routes are selected and local preference never leaves the server', () => {
+  assert.deepEqual(plan(),[]);
+  vars.forEach(k=>process.env[k]='test');
+  assert.deepEqual(plan(),['bedrock','bedrock-gpt','claude','openai','local']);
+  assert.deepEqual(plan('auto',true),['bedrock','claude','openai']);
+  assert.deepEqual(plan('local'),['local']);
+  assert.equal(preferredRoute('constructor'),'auto');
+  assert.equal(readerOf({source:'AI (bedrock)'}),'Bedrock Claude');
+});
+test('Converse sends a real image block and extracts text only',async t=>{
+  process.env.BEDROCK_CLAUDE_MODEL_ID='test-claude';
+  const send=t.mock.method(BedrockRuntimeClient.prototype,'send', async ()=>({
+    output:{message:{content:[{text:'FRM-123'}]}}
+  }));
+  const result=await generate({prompt:'Read',imageDataUrl:'data:image/png;base64,SGk='});
+  assert.equal(result.text,'FRM-123');
+  const req=send.mock.calls[0].arguments[0].input;
+  assert.equal(req.modelId,'test-claude');
+  assert.equal(req.messages[0].content[1].image.source.bytes.toString(),'Hi');
+});
+test('a bad Claude response falls back to GPT on Bedrock', async t=>{
+  process.env.BEDROCK_CLAUDE_MODEL_ID='test-claude';
+  process.env.BEDROCK_GPT_MODEL_ID='test-gpt';
+  t.mock.method(BedrockRuntimeClient.prototype,'send',async cmd=>({
+    output:{message:{content:[{text:cmd.input.modelId==='test-claude'?'invalid':'{"intent":"lens"}'}]}}
+  }));
+  const r=await generateJson({prompt:'Explain these lenses',task:'topic'});
+  assert.equal(r.provider,'bedrock-gpt');
+  assert.deepEqual(r.attempts.map(x=>x.status),['failed','ok']);
+});
+test('direct Anthropic and OpenAI endpoints have separate credentials and payloads',async t=>{
+  process.env.ANTHROPIC_API_KEY='claude-test';
+  process.env.OPENAI_API_KEY='openai-test';
+  const request=t.mock.method(globalThis,'fetch',async url=>url.includes('anthropic')
+    ? fakeJson({content:[{type:'text',text:'{"intent":"invalid"}'}]})
+    : fakeJson({output:[{content:[{text:'{"intent":"service"}'}]}]}));
+  const r=await storeGraph.invoke({question:'Can I return the item?',preference:'claude'});
+  assert.equal(r.source,'openai');
+  const [a,b]=request.mock.calls.map(c=>c.arguments);
+  assert.equal(a[0],'https://api.anthropic.com/v1/messages');
+  assert.equal(a[1].headers['x-api-key'],'claude-test');
+  assert.equal(b[0],'https://api.openai.com/v1/responses');
+  assert.equal(b[1].headers.Authorization,'Bearer openai-test');
+  assert.ok(JSON.parse(a[1].body).messages);
+  assert.ok(JSON.parse(b[1].body).input);
+});
+test('local server receives just the question and incorrect model intent loses to rules',async t=>{
+  process.env.LOCAL_LLM_URL='http://127.0.0.1:3217/topic';
+  const request=t.mock.method(globalThis,'fetch',async()=>fakeJson({intent:'policy'}));
+  const question='Was the wrong lens packed?';
+  const r=await storeGraph.invoke({question,preference:'local'});
+  assert.deepEqual(JSON.parse(request.mock.calls[0].arguments[1].body),{question});
+  assert.equal(r.source,'rules');
+  assert.equal(r.intent,'history');
+});
+test('medical and unrelated questions skip model calls',async t=>{
+  process.env.OPENAI_API_KEY='test';
+  const request=t.mock.method(globalThis,'fetch',async()=>{throw Error('unexpected call');});
+  for (const question of ['My lenses cause headaches','What is the tallest building?']) {
+    const r=await storeGraph.invoke({question});
+    assert.equal(r.source,'escalation');
+  }
+  assert.equal(request.mock.callCount(),0);
+});
+test('unreachable APIs return an offline topic without leaking errors',async t=>{
+  process.env.ANTHROPIC_API_KEY='test';
+  t.mock.method(globalThis,'fetch',async()=>{throw Error('sensitive content');});
+  const r=await storeGraph.invoke({question:'Explain this lens'});
+  assert.equal(r.intent,'lens');
+  assert.equal(r.source,'rules');
+  assert.equal(r.attempts[0].status,'failed');
+  assert.doesNotMatch(JSON.stringify(r),/sensitive/);
+});
+
+test('help bot grades a Claude draft with GPT when both Bedrock routes are configured',async t=>{
+  process.env.BEDROCK_CLAUDE_MODEL_ID='test-claude';
+  process.env.BEDROCK_GPT_MODEL_ID='test-gpt';
+  const {askGraph} = await import('../lib/askGraph.js');
+  t.mock.method(BedrockRuntimeClient.prototype,'send',async cmd=>({
+    output:{message:{content:[{text:cmd.input.modelId==='test-claude'
+      ? '{"answer":"Scan the order slip first.","citations":["S1"]}'
+      : '{"supported":true,"unsupported_claims":[]}'}]}}
+  }));
+  const r=await askGraph.invoke({question:'What is the packing order of scans?',lang:'en',provider:'auto'});
+  assert.equal(r.draftedBy,'bedrock');
+  assert.equal(r.gradedBy,'bedrock-gpt');
+  assert.equal(r.grounded,true);
+  assert.equal(r.citations.length,1);
+});

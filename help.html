@@ -55,7 +55,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const settings = JSON.parse(localStorage.getItem('packcheck.v1') || '{}');
-const provider = settings.provider || 'openai';
+const provider = settings.provider || 'auto';
 let lang = localStorage.getItem('packcheck.lang') || 'en';
 const SUGGEST = {
   en: ['Why was order 1043 blocked?', 'What do I do on a red screen?', 'What does ADD +2.00 mean?'],

@@ -91,3 +91,5 @@ dialog::backdrop{background:#041b1cbb}
  .labels{grid-template-columns:repeat(2,1fr)}
 }
 .qr svg{shape-rendering:crispEdges}
+.archLink{font-size:15px;border:1px solid #69938c;border-radius:20px;padding:5px 12px;margin-left:auto}
+@media(max-width:495px){#connection{width:100%;font-size:13px;text-align:right;margin:-8px 0 -4px}}

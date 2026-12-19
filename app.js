@@ -5,7 +5,7 @@
 
   // ---------- persisted settings + counters ----------
   const store = Object.assign(
-    { checked: 0, caught: 0, provider: 'openai', forceOffline: false, costPerError: 1000 },
+    { checked: 0, caught: 0, provider: 'auto', forceOffline: false, costPerError: 1000 },
     JSON.parse(localStorage.getItem(LS) || '{}')
   );
   const save = () => localStorage.setItem(LS, JSON.stringify(store));
@@ -215,7 +215,7 @@
 
   async function checkPhotoOnServer(dataUrl) {
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 10000);
+    const t = setTimeout(() => ctrl.abort(), 14000);
     try {
       const r = await fetch('/api/check', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
@@ -253,7 +253,7 @@
     const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
     let serverRes = null;
     if (!store.forceOffline && navigator.onLine) {
-      $('busyText').textContent = `Reading the label with ${store.provider === 'gemini' ? 'Gemini' : 'OpenAI'}`;
+      $('busyText').textContent = `Reading the label with ${store.provider === 'openai' ? 'GPT' : store.provider === 'claude' ? 'Claude' : 'automatic fallback'}`;
       try { serverRes = await checkPhotoOnServer(dataUrl); } catch (e) { console.warn('server check failed', e); }
     }
     if (serverRes && serverRes.trace) lastTrace = serverRes.trace;
@@ -277,7 +277,7 @@
 
   // ---------- settings ----------
   function openSettings() {
-    $('provider').value = store.provider; $('forceOffline').checked = store.forceOffline;
+    $('provider').value = store.provider === 'gemini' ? 'auto' : store.provider; $('forceOffline').checked = store.forceOffline;
     $('costPerError').value = store.costPerError; $('settings').classList.remove('hidden');
   }
   $('settingsBtn').onclick = openSettings;
