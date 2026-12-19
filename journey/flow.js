@@ -85,17 +85,17 @@ const labels={
  eval_agent:['Confidence','Identify uncertain readings.'],
  human_review:['Supervisor','Queue an uncertain read for review.'],
  log:['Record check','Save the check and verdict.'],
- normalize:['Normalize','Translate the question and extract order IDs.'],
+ normalize:['Normalize','Read mixed languages and keep order IDs.'],
  retrieve:['Retrieve','Search guides and matching checks.'],
- generate_answer:['Draft','Answer from the retrieved sources.'],
- grade_answer:['Fact check','Verify support for the answer.'],
- translate:['Reply','Return the answer with citations.'],
+ generate_answer:['Draft','Draft a short answer and its translation.'],
+ grade_answer:['Fact check','Verify both versions against citations.'],
+ deliver:['Reply','Display and speak the selected language.'],
  refuse:['Decline','Refer unsupported questions to a supervisor.']
 };
 const explain={
  store:'The router can be skipped for out-of-scope questions or when no model is configured. The device combines the selected topic with the order.',
  packing:'A camera photo takes the vision path. Typed codes and barcodes go directly to matching. A supervisor decides uncertain reads.',
- help:'The grader checks the draft against retrieved evidence. An unsupported answer takes the decline path.'
+ help:'The grader checks the draft and its translation against the cited sources. An unsupported answer takes the decline path.'
 };
 export function graphDiagram(graph,id,live) {
   const title=key=>labels[key]?.[0]||key.replaceAll('_',' ');

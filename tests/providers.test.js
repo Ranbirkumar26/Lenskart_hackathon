@@ -134,17 +134,42 @@ test('Romanized Hindi and Kannada are normalized before SOP retrieval independen
     ['kempu screen bandre enu madbeku','kn','ಸರಿಯಾದ ವಸ್ತುವನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.'],
     ['laal screen pe kya karna hai','kn','ಸರಿಯಾದ ವಸ್ತುವನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.']
   ]){
-    const calls=['{"answer":"Scan the correct item.","citations":["[S1]"]}', '{"supported":true}',reply];
+    const calls=[JSON.stringify({answer:'Scan the correct item.',translation:reply,citations:['[S1]']}), '{"supported":true}'];
     const mock=t.mock.method(BedrockRuntimeClient.prototype,'send',async()=>({
       output:{message:{content:[{text:calls.shift()}]}}
     }));
     const r=await askGraph.invoke({question,lang,provider:'auto'});
+    assert.ok(mock.mock.calls[1].arguments[0].input.messages[0].content[0].text.includes(reply));
     mock.mock.restore();
     assert.equal(r.answer,reply);
     assert.equal(calls.length,0);
     assert.match(r.qEnglish,/red STOP/);
     assert.ok(r.sources.some(x=>x.ref==='SOP-02'));
     assert.ok(r.grounded);
+  }
+});
+
+test('freeform Romanized input is translated for search and unsafe translated answers never reach playback',async t=>{
+  process.env.BEDROCK_CLAUDE_MODEL_ID='test-claude';
+  const {askGraph}=await import('../lib/askGraph.js');
+  for (const [translation,supported] of [
+    ['सबसे पहले ऑर्डर स्लिप का QR कोड स्कैन करें।',true],
+    ['मैं कैमरे से स्कैन नहीं कर सकता।',false],
+    ['Scan the order slip QR first.',null],
+    ['सबसे पहले ORD-9999 स्कैन करें।',null]
+  ]) {
+    const calls=['What should I scan first?',JSON.stringify({answer:'Scan the order slip QR first.',translation,citations:['SOP-01']})];
+    if (supported!==null) calls.push(JSON.stringify({supported}));
+    const mock=t.mock.method(BedrockRuntimeClient.prototype,'send',async()=>({
+      output:{message:{content:[{text:calls.shift()}]}}
+    }));
+    const r=await askGraph.invoke({question:'sabse pehle kya scan karna chahiye',lang:'hi',provider:'auto'});
+    mock.mock.restore();
+    assert.equal(r.qEnglish,'What should I scan first?');
+    assert.equal(r.refused,!supported);
+    assert.equal(r.answer===translation,!!supported);
+    assert.equal(r.citations.length,supported ? 1 : 0);
+    assert.equal(calls.length,0);
   }
 });
 
