@@ -134,7 +134,7 @@ test('Romanized Hindi and Kannada are normalized before SOP retrieval independen
     ['kempu screen bandre enu madbeku','kn','ಸರಿಯಾದ ವಸ್ತುವನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.'],
     ['laal screen pe kya karna hai','kn','ಸರಿಯಾದ ವಸ್ತುವನ್ನು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.']
   ]){
-    const calls=[JSON.stringify({answer:'Scan the correct item.',translation:reply,citations:['[S1]']}), '{"supported":true}'];
+    const calls=[JSON.stringify({answer:'Scan the correct item. [S1]',translation:reply,citations:['[S1]']}), '{"supported":true}'];
     const mock=t.mock.method(BedrockRuntimeClient.prototype,'send',async()=>({
       output:{message:{content:[{text:calls.shift()}]}}
     }));
@@ -160,6 +160,7 @@ test('freeform Romanized input is translated for search and unsafe translated an
   ]) {
     const calls=['What should I scan first?',JSON.stringify({answer:'Scan the order slip QR first.',translation,citations:['SOP-01']})];
     if (supported!==null) calls.push(JSON.stringify({supported}));
+    else calls.push(calls[1]); // A second invalid translation must be refused.
     const mock=t.mock.method(BedrockRuntimeClient.prototype,'send',async()=>({
       output:{message:{content:[{text:calls.shift()}]}}
     }));
@@ -170,6 +171,31 @@ test('freeform Romanized input is translated for search and unsafe translated an
     assert.equal(r.answer===translation,!!supported);
     assert.equal(r.citations.length,supported ? 1 : 0);
     assert.equal(calls.length,0);
+  }
+});
+
+test('one source-based correction must pass an independent check before delivery',async t=>{
+  process.env.BEDROCK_CLAUDE_MODEL_ID='test-claude';
+  const {askGraph}=await import('../lib/askGraph.js');
+  const rejected=JSON.stringify({supported:false,unsupported_claims:['Camera capability was invented']});
+  const reply='प्रिंट किए हुए कोड को सीधा रखें।';
+  for (const supported of [true,false]) {
+    const calls=[
+      JSON.stringify({answer:'The camera reads it.',translation:'कैमरा पढ़ेगा।',citations:['SOP-04']}),
+      rejected,
+      JSON.stringify({answer:'Hold the printed code flat.',translation:reply+' [S1]',citations:['SOP-04']}),
+      supported ? '{"supported":true}' : rejected
+    ];
+    const mock=t.mock.method(BedrockRuntimeClient.prototype,'send',async()=>({
+      output:{message:{content:[{text:calls.shift()}]}}
+    }));
+    const r=await askGraph.invoke({question:'barcode scan nahi ho raha hai kya karu',lang:'hi',provider:'auto'});
+    assert.equal(mock.mock.callCount(),4);
+    assert.match(mock.mock.calls[2].arguments[0].input.messages[0].content[0].text,/Camera capability was invented/);
+    mock.mock.restore();
+    assert.equal(r.refused,!supported);
+    assert.equal(r.answer===reply,supported);
+    assert.equal(r.answer.includes('[S1]'),false);
   }
 });
 

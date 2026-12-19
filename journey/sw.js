@@ -1,7 +1,7 @@
 // Only cache the static files listed for this scope. Never cache API traffic.
 const station = self.registration.scope === self.location.origin + '/';
 const prefix = station ? 'saathi-station-' : 'saathi-journey-';
-const version = prefix + 'v16';
+const version = prefix + 'v17';
 const stationAssets = [
   '/index.html','/app.js','/match.js','/style.css',
   ...['barlow-condensed-latin-600','barlow-condensed-latin-700','barlow-condensed-latin-800',

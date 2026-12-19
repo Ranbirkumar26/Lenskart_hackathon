@@ -95,7 +95,7 @@ const labels={
 const explain={
  store:'The router can be skipped for out-of-scope questions or when no model is configured. The device combines the selected topic with the order.',
  packing:'A camera photo takes the vision path. Typed codes and barcodes go directly to matching. A supervisor decides uncertain reads.',
- help:'The grader checks the draft and its translation against the cited sources. An unsupported answer takes the decline path.'
+ help:'The grader checks the draft and its translation against the cited sources. A rejected draft can be corrected and checked once. Unsupported questions go to a supervisor.'
 };
 export function graphDiagram(graph,id,live) {
   const title=key=>labels[key]?.[0]||key.replaceAll('_',' ');

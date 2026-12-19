@@ -2,5 +2,5 @@
 export const snapshot = {
   store: {"nodes":["screen","topic_router","guard"],"edges":[["topic_router","guard",false],["screen","guard",true],["screen","topic_router",true]]},
   packing: {"nodes":["intake","vision_agent","rules_agent","eval_agent","human_review","log"],"edges":[["rules_agent","eval_agent",false],["vision_agent","rules_agent",false],["intake","vision_agent",true],["intake","rules_agent",true],["eval_agent","human_review",true],["eval_agent","log",true]]},
-  help: {"nodes":["normalize","retrieve","generate_answer","grade_answer","deliver","refuse"],"edges":[["generate_answer","grade_answer",false],["normalize","retrieve",false],["retrieve","generate_answer",false],["grade_answer","deliver",true],["grade_answer","refuse",true]]}
+  help: {"nodes":["normalize","retrieve","generate_answer","grade_answer","deliver","refuse"],"edges":[["generate_answer","grade_answer",false],["normalize","retrieve",false],["retrieve","generate_answer",false],["grade_answer","generate_answer",true],["grade_answer","deliver",true],["grade_answer","refuse",true]]}
 };
