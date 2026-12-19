@@ -1,19 +1,21 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000042">
+<link rel="stylesheet" href="/palette.css">
 <title>Saathi | Demo guide</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#123634;background:#f6f6f0;font:16px/1.55 system-ui,sans-serif}main,header>div{max-width:970px;margin:auto;padding:24px}
-header{background:#073d39;color:white}header>div{padding-block:42px}
-h1{margin:10px 0 14px;line-height:1.06;font-size:clamp(32px,6vw,58px);letter-spacing:-.045em}header p{color:#cfebe3;max-width:66ch;margin:0 0 16px}
-small,.tag{font:700 12px/1.4 system-ui;letter-spacing:.09em;text-transform:uppercase}.tag{color:#32756a}
-nav{display:flex;gap:10px;flex-wrap:wrap}nav a,button{display:inline-block;padding:9px 14px;background:#d6fa90;color:#12453e;border:none;font:inherit;font-weight:650;border-radius:8px;cursor:pointer;text-decoration:none}
-nav a+a{color:white;background:#265954}a{color:#056258;font-weight:680;text-underline-offset:3px}
-#bar{position:sticky;top:0;background:#f6f6f0;display:flex;align-items:center;gap:18px;padding:14px 0;z-index:1}progress{flex:1;min-width:20px;height:10px;accent-color:#107369}#bar button{font-size:14px;background:#e1e8de}
-main{padding-top:0}article{scroll-margin-top:86px;background:white;border-radius:15px;padding:22px 26px;margin:14px 0;border:1px solid #d9e4db}article:has(input:checked){border-color:#72b194;background:#f0f8ef}
-h2{font-size:24px;letter-spacing:-.035em;line-height:1.2;margin:6px 0 16px}p{margin:10px 0}label{display:flex;align-items:center;gap:7px;float:right;font-size:14px;cursor:pointer}input{width:20px;height:20px;accent-color:#086055}
-code{background:#f3f5ee;font:600 15px monospace;padding:3px 5px;border-radius:4px;white-space:nowrap}
-.copy{background:#e7f2ef;margin:3px 4px 3px 0;font:600 15px monospace}.copy:after{content:'Copy';font:500 12px system-ui;margin-left:11px;color:#386761}.copy.ok:after{content:'Copied'}
-li{margin:8px 0}ol,ul{padding-left:23px}.hint{border-left:3px solid #93b549;padding-left:13px;color:#41645b;font-size:15px}.links{display:flex;gap:8px 18px;flex-wrap:wrap;margin:12px 0}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--canvas);font:16px/1.55 system-ui,sans-serif}main,header>div{max-width:970px;margin:auto;padding:24px}
+header{background:var(--ink);color:white}header>div{padding-block:42px}
+h1{margin:10px 0 14px;line-height:1.06;font-size:clamp(32px,6vw,58px);letter-spacing:-.045em}header p{color:var(--sky);max-width:66ch;margin:0 0 16px}
+small,.tag{font:700 12px/1.4 system-ui;letter-spacing:.09em;text-transform:uppercase}.tag{color:var(--text)}
+nav{display:flex;gap:10px;flex-wrap:wrap}nav a,button{display:inline-block;padding:9px 14px;background:var(--ocean);color:var(--ink);border:none;font:inherit;font-weight:650;border-radius:8px;cursor:pointer;text-decoration:none}
+nav a+a{color:white;background:var(--text)}a{color:var(--accent);font-weight:680;text-underline-offset:3px}
+#bar{position:sticky;top:0;background:var(--canvas);display:flex;align-items:center;gap:18px;padding:14px 0;z-index:1}progress{flex:1;min-width:20px;height:10px;accent-color:var(--accent)}#bar button{font-size:14px;background:var(--surface)}
+main{padding-top:0}article{scroll-margin-top:86px;background:white;border-radius:15px;padding:22px 26px;margin:14px 0;border:1px solid var(--line)}article:has(input:checked){border-color:var(--accent);background:var(--ice)}
+h2{font-size:24px;letter-spacing:-.035em;line-height:1.2;margin:6px 0 16px}p{margin:10px 0}label{display:flex;align-items:center;gap:7px;float:right;font-size:14px;cursor:pointer}input{width:20px;height:20px;accent-color:var(--accent)}
+code{background:var(--surface);font:600 15px monospace;padding:3px 5px;border-radius:4px;white-space:nowrap}
+.copy{background:var(--ice);margin:3px 4px 3px 0;font:600 15px monospace}.copy:after{content:'Copy';font:500 12px system-ui;margin-left:11px;color:var(--text)}.copy.ok:after{content:'Copied'}
+li{margin:8px 0}ol,ul{padding-left:23px}.hint{border-left:3px solid var(--accent);padding-left:13px;color:var(--text);font-size:15px}.links{display:flex;gap:8px 18px;flex-wrap:wrap;margin:12px 0}
 details{margin-top:14px}summary{cursor:pointer;font-weight:700}footer{font-size:14px;margin:25px 0 50px} @media(max-width:540px){main,header>div{padding-inline:14px}article{padding:16px}h2{font-size:21px;clear:both}label{margin-bottom:6px}#bar{gap:9px;font-size:14px}.copy{padding:9px}}
 </style></head><body>
 <header><div><small>Saathi &nbsp; / &nbsp; Staff assistance</small>

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
+<meta name="theme-color" content="#000042">
+<link rel="stylesheet" href="/palette.css">
 <title>Drift · Packing Check</title>
 <link rel="stylesheet" href="style.css">
 <style>
@@ -19,7 +21,7 @@
   .banner.ok{border-color:var(--rule);background:var(--paper);color:var(--text);font-weight:500}
   .strip{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font:500 13px var(--mono)}
   .pill{display:inline-block;padding:3px 8px;border:2px solid var(--ink);font:700 12px var(--mono);text-transform:uppercase}
-  .pill.on{background:var(--pass);border-color:var(--pass);color:#fff}.pill.off{color:var(--muted);border-color:var(--rule)}
+  .pill.on{background:var(--accent);border-color:var(--accent);color:#fff}.pill.off{color:var(--muted);border-color:var(--rule)}
   .pill.err{background:var(--stop);border-color:var(--stop);color:#fff}
   table{width:100%;border-collapse:collapse;font-size:14px}
   th{text-align:left;font:700 12px var(--mono);color:var(--muted);text-transform:uppercase;padding:4px}
@@ -29,8 +31,8 @@
   svg{display:block;width:100%;height:auto;overflow:visible}
   svg text{font:500 11px var(--mono);fill:var(--muted)}
   svg .lbl{fill:var(--text);font-weight:700}
-  .bar{fill:#A39A91}.bar.today{fill:var(--brown)}
-  .hit{fill:transparent;cursor:default}.hit:hover+.bar,.hit:hover{fill:rgba(111,75,50,.08)}
+  .bar{fill:var(--border)}.bar.today{fill:var(--accent)}
+  .hit{fill:transparent;cursor:default}.hit:hover+.bar,.hit:hover{fill:rgba(34,97,209,.08)}
   .tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font:500 12px/1.4 var(--mono);padding:6px 8px;display:none;white-space:nowrap;z-index:5}
   .legend{display:flex;gap:16px;font:500 12px var(--mono);color:var(--text);margin-top:8px}
   .legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:2px}
@@ -56,7 +58,7 @@
 <h2>Photo reads a person rejected, by day</h2>
 <div class="card" id="dailyCard">
   <div id="daily"></div>
-  <div class="legend"><span><i style="background:#A39A91"></i>baseline (synthetic), rolling 3 days</span><span><i style="background:var(--brown)"></i>today, live</span><span><i style="background:var(--stop);height:2px;vertical-align:3px"></i>alert line</span></div>
+  <div class="legend"><span><i style="background:var(--border)"></i>baseline (synthetic), rolling 3 days</span><span><i style="background:var(--accent)"></i>today, live</span><span><i style="background:var(--stop);height:2px;vertical-align:3px"></i>alert line</span></div>
   <div class="tip" id="tip"></div>
 </div>
 
@@ -132,7 +134,7 @@ function dailyChart(j) {
   const step = (W - L - R) / pts.length, bw = Math.max(8, step - 6);
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily rejection rate of photo reads">`;
   for (const g of [0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1].filter(g => g <= max && (g <= 0.4 || max > 0.5))) {
-    s += `<line x1="${L}" x2="${W - R}" y1="${sy(g)}" y2="${sy(g)}" stroke="#ECEAE7"/><text x="${L - 6}" y="${sy(g) + 4}" text-anchor="end">${Math.round(g * 100)}%</text>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${sy(g)}" y2="${sy(g)}" stroke="var(--line)"/><text x="${L - 6}" y="${sy(g) + 4}" text-anchor="end">${Math.round(g * 100)}%</text>`;
   }
   pts.forEach((p, i) => {
     const x = L + i * step + (step - bw) / 2;
@@ -167,8 +169,8 @@ function certainty(j) {
     const w = Math.round(x * 100);
     return `<div style="margin:10px 0"><div class="muted">${name}, ${n} photo reads</div>
       <div style="display:flex;height:22px;gap:2px;margin-top:4px">
-        <div style="flex:${w};background:var(--brown);border-radius:4px 0 0 4px" title="sure ${w}%"></div>
-        <div style="flex:${100 - w};background:#E3DED8;border-radius:0 4px 4px 0" title="unsure ${100 - w}%"></div></div>
+        <div style="flex:${w};background:var(--accent);border-radius:4px 0 0 4px" title="sure ${w}%"></div>
+        <div style="flex:${100 - w};background:var(--line);border-radius:0 4px 4px 0" title="unsure ${100 - w}%"></div></div>
       <div class="muted" style="display:flex;justify-content:space-between"><span>sure ${w}%</span><span>unsure, sent to a person ${100 - w}%</span></div></div>`;
   };
   $('certainty').innerHTML = row('Baseline', j.baseline.sureShare, j.baseline.photoReads) + row('Today', j.live.sureShare, j.live.photoReads) +
@@ -180,7 +182,7 @@ function pairs(j) {
   const max = Math.max(...j.pairs.map(p => p.count));
   $('pairs').innerHTML = j.pairs.map(p => `<div style="margin:8px 0">
       <div style="font-size:14px">Needed <b>${esc(p.expectedName)}</b>, got <b>${esc(p.scannedName)}</b></div>
-      <div style="display:flex;align-items:center;gap:8px"><div style="height:12px;width:${Math.max(4, p.count / max * 80)}%;background:var(--brown);border-radius:0 4px 4px 0"></div><span class="muted">${p.count}</span></div></div>`).join('') +
+      <div style="display:flex;align-items:center;gap:8px"><div style="height:12px;width:${Math.max(4, p.count / max * 80)}%;background:var(--accent);border-radius:0 4px 4px 0"></div><span class="muted">${p.count}</span></div></div>`).join('') +
     '<p class="muted">Caught at packing, baseline plus today. Look-alike packets are the place to change trays or labels.</p>';
 }
 

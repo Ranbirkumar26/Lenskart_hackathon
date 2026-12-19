@@ -1,0 +1,15 @@
+/* Lenskart India web palette. Keep the static app and both offline scopes in sync. */
+:root {
+  --ink: #000042;
+  --text: #333368;
+  --accent: #2261d1;
+  --ocean: #7fe1ee;
+  --sky: #bff6f2;
+  --ice: #e0fffd;
+  --canvas: #fafafe;
+  --surface: #f2f2ff;
+  --line: #d7ddf9;
+  --border: #9999b3;
+  --muted: #66668e;
+  --paper: #fff;
+}
