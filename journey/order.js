@@ -1,6 +1,7 @@
 // Synthetic label data only. A package QR is a transport, not proof of authenticity.
 export const stages = ['frame', 'left', 'right'];
 export const names = { frame: 'Frame', left: 'Left lens', right: 'Right lens' };
+export const eventTitles = {matched:'Label matched', blocked:'Packing blocked', packed:'Packed',misrouted:'Wrong store',received:'Received',held:'Pickup blocked',completed:'Handed over'};
 export const types = ['Single vision', 'Progressive', 'Anti-reflective', 'Unspecified'];
 export const code = value => String(value ?? '').trim().toUpperCase();
 export const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;

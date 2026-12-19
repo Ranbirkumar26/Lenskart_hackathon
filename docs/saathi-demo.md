@@ -35,10 +35,23 @@ Run `python tests/qr_batch.py` for 80 rendered package QR images, including a pr
 
 ## Architecture walkthrough
 
-After the live handover, take 20 seconds to show the actual run. In Store, type a question with the network on. Select Architecture and switch through the three tabs.
+Open [the flow diagram](../journey/architecture.html) beside the order desk in the same browser on the same deployment. Keep the diagram visible and use **Present**. The left and right arrows switch views. Escape exits. You can also choose **Show flow** after handover.
 
-- **Workflow** highlights the recorded steps, blocked counts and handover for the selected order.
-- **System** separates the phone, activity sync and question service. Configured routes are labelled separately from successful calls.
-- **Agents and runs** shows the guard, the model path and the attempts for this device. Select a printed tag to demonstrate OCR before the walkthrough. Only the store guide uses this model router. The packing and pickup rules remain deterministic.
+- **Workflow** follows a new order across tabs. Try the spare lens and pause to show the blocked step before correcting it. For a second device, use the same package QR and wait for both stations to sync. The visible diagram checks for new events every ten seconds. Select a specific order to keep it on screen.
+- **System** shows device checks, sync and configured services. A configured route alone does not confirm a successful call.
+- **Agents and runs** lets you switch between Store guide, Packing Check and Staff Q&A. Type a store question while online to show a real provider attempt. Shipment runs show recent store and OCR activity on this browser. The packing and pickup rules remain deterministic.
+- **Proposed scale** is a separate design discussion. Open `journey/architecture.html#scale` or press the right arrow once from Agents and runs in presentation mode. Follow one wrong-lens scan through the proposed Postgres outbox and Kafka to search, alerts and reporting. The diagram is static. Kafka and Elasticsearch stay disabled in the demo.
+
+### Keeping the diagram current
+
+The order desk and diagram share stage names and event types from `journey/order.js`. Update the explanation in `journey/flow.js` and the system view in `journey/architecture.js` alongside changes to the workflow or services. The online agent view reads the compiled routes from `/api/architecture`. After changing a graph, run `node scripts/refresh-architecture.mjs` and commit the generated snapshot. Increment the cache version in `journey/sw.js` for offline changes.
+
+Run `node --test tests/*.test.js` to check the offline graph against the live definitions. With the in-memory dev server running on port 3000, run `python tests/architecture_browser.py` to exercise the presentation, cross-device event sync, mobile layout and offline view.
 
 Use [model setup](model-setup.md) to configure cloud inference or the CPU service. Demonstrate a real attempt before naming a provider.
+
+## Integrated preview
+
+The root station keeps the original single-lens mock orders. Use Settings to set a packer badge, then verify ORD-1042, FRM-E14567-BLK and LNS-BLU-125. Try LNS-BLU-175 before the correct lens to record a blocked scan. Open Supervisor to trace 1042 and report a defect. Use the Saathi link from the station to run the separate two-lens workflow with freshly generated labels. Its Activity tab tracks shipment events. The supervisor's original order lookup uses the station check log.
+
+Run `node --test tests/*.test.js` and `python tests/station_browser.py` in addition to the journey checks above. The station browser test requires a local server with in-memory storage. Set DEMO_PORT for a nondefault local port. The original five station endpoints share one serverless function through vercel.json rewrites. Memory can still be isolated across instances or lost at restart. For shared persistent traces, use the project database with schema.sql, 002_drift.sql, 003_trace.sql and journey.sql applied in that order.

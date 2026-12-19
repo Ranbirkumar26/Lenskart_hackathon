@@ -1,7 +1,7 @@
 import { proposeLabel } from './printed.js';
 import { logRoute, routeName } from './telemetry.js';
 import { readImage, qrFromCanvas } from './scan.js';
-import { createOrder, start, code, check, receive, handover, decode, encode, stages, names, types, reconcile } from './order.js';
+import { eventTitles as titles, createOrder, start, code, check, receive, handover, decode, encode, stages, names, types, reconcile } from './order.js';
 import { classify, advise } from './advice.js';
 
 const $ = id => document.getElementById(id);
@@ -76,7 +76,12 @@ function notice(title='',detail='',bad=false) {
   const el = $('notice');
   el.className = 'notice' + (bad ? ' bad' : '');
   el.innerHTML = title ? '<b>'+esc(title)+'</b>'+esc(detail) : '';
-  if (bad) navigator.vibrate?.(180);
+  if (bad) {
+    navigator.vibrate?.(180);
+    window.instructions.say(detail.startsWith('Already handed over')?'duplicate':
+      title==='Wrong store'?'wrongStore':title==='Handover blocked'?'held':'invalid');
+  }
+  if (title==='Confirm the label') window.instructions.say('confirm');
   if (title && el.getBoundingClientRect().top < 0) el.scrollIntoView({block:'center'});
 }
 function layout(kicker,title,body) {
@@ -98,6 +103,7 @@ function ticket(run) {
     ${stages.map((s,i) => `<div class="row step ${run.step === i?'current':''}"><span>${names[s]} · ${i<run.step?'Matched':i===run.step?'Next':'Waiting'}</span><code>${o[s]}</code></div>`).join('')}</section>`;
 }
 function builder() {
+  window.instructions.say('order');
   const example = {id:'LK-'+crypto.randomUUID().slice(0,6).toUpperCase(),store:defaultStore,frame:'FRM-E14567-BLK',left:'L-125',right:'R-250'};
   const fields = {id:'Order ID',store:'Destination store',frame:'Frame SKU',left:'Left packet ID',right:'Right packet ID'};
   layout('01 / Order desk','Create a test order',`<div class="grid">
@@ -122,6 +128,7 @@ function builder() {
 function labels() {
   const run = load(read('labels'));
   if (!run) return builder();
+  window.instructions.say('labels');
   const o = run.order, slip = encode(o);
   const spare = o.right === 'R-350' ? 'R-400' : 'R-350';
   const items = [['Order slip',slip,o.id], ...stages.map(s => [names[s],o[s],o[s]]),['Spare right lens',spare,spare],['Pickup reference',o.id,o.id]];
@@ -142,6 +149,7 @@ function scanner(title, placeholder, photo=false) {
 function factory() {
   const run = load(read('factory'));
   if (!run) {
+    window.instructions.say('slip');
     layout('02 / Factory','Scan the order slip',`<div class="grid"><section class="card"><p>Use the slip from the order desk.</p>${scanner('Scan slip','Slip transfer code')}</section>
       <aside class="card"><h2>Need labels?</h2><a class="button plain" href="#order">Create test order</a></aside></div>`);
     bindReader(raw => {
@@ -153,7 +161,9 @@ function factory() {
     });
     return;
   }
+  write('activity',run.order.key);
   const step = stages[run.step];
+  window.instructions.say(run.package?'dispatch':step);
   const content = run.package ? `<h2>Ready for dispatch</h2><p>Scan this QR at ${run.order.store}.</p>
     <div class="qr">${qr(run.package)}</div>${transfer(run.package)}
     <div class="actions"><button id="print" class="plain">Print package</button><a class="button" href="#store">Open store</a></div>` :
@@ -169,13 +179,17 @@ function factory() {
     const ok = check(updated,raw);
     save(updated); render();
     if (ok) notice(names[step]+' matched',updated.package?'All three labels passed.':'Continue to the next item.');
-    else notice('Packing blocked',`Expected ${run.order[step]}, received ${code(raw).slice(0,40)}. Replace the ${names[step].toLowerCase()} and scan again.`,true);
+    else {
+      notice('Packing blocked',`Expected ${run.order[step]}, received ${code(raw).slice(0,40)}. Replace the ${names[step].toLowerCase()} and scan again.`,true);
+      window.instructions.say(({frame:'badFrame',left:'badLeft',right:'badRight'})[step]);
+    }
   },true);
 }
 function store() {
   const run = load(read('store'));
   if (!run || station() !== run.order.store || !run.received) {
     const local = load(read('factory'));
+    window.instructions.say('receive');
     layout('03 / Store','Receive a package',`<div class="grid"><section class="card">
       <label>Receiving store<input id="station" value="${esc(station())}" maxlength="32"></label>
       ${scanner('Scan package','Package transfer code')}
@@ -200,8 +214,10 @@ function store() {
     return;
   }
   const o = run.order;
+  write('activity',o.key);
+  window.instructions.say(run.done?'complete':'pickup');
   layout('03 / Store · '+o.store,run.done?'Handover complete':'Match the pickup slip',`<div class="grid">
-    <div>${run.done ? '<section class="card"><h2>'+o.id+' collected</h2><a class="button" href="#activity">View activity</a></section>' :
+    <div>${run.done ? '<section class="card"><h2>'+o.id+' collected</h2><div class="actions"><a class="button" href="#activity">View activity</a><a class="button plain" href="architecture.html?from=store">Show flow</a></div></section>' :
     '<section class="card"><h2>Pickup reference</h2><p>Match the reference on the customer’s slip before releasing the package.</p>'+scanner('Scan pickup slip','Order ID')+'</section>'}
     <div class="actions"><button class="plain" id="next">Receive another package</button></div>
     <div style="margin-top:16px">${ticket(run)}</div></div>
@@ -209,8 +225,8 @@ function store() {
     <label>Reply language<select id="language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select></label>
     <div class="actions">${Object.entries({history:'Packing history',lens:'Explain lens',frame:'Frame details',policy:'Price and warranty',service:'After-sales'}).map(([topic,name])=>`<button class="plain" data-topic="${topic}">${name}</button>`).join('')}</div>
     <details><summary>Model routing</summary>
-      <label>Preferred route<select id="modelRoute">${['auto','bedrock','bedrock-gpt','claude','openai','local','rules'].map(id=>`<option value="${id}">${routeName(id)}</option>`).join('')}</select></label>
-      <small>Automatic tries configured Bedrock models first. Other cloud choices set a preference with fallback. Local CPU stays on the app server. Local rules stay on this device.</small></details>
+      <label>Preferred route<select id="modelRoute">${['auto','rules'].map(id=>`<option value="${id}">${routeName(id)}</option>`).join('')}</select></label>
+      <small>Automatic tries available models when online. Local rules and guide shortcuts work on this device.</small></details>
     <form id="ask"><div class="actions"><input aria-label="Question" id="question" placeholder="Was anything corrected?" required maxlength="300"><button>Ask</button></div></form>
     <div id="answer" class="notice" role="status"></div>
     <details><summary>Identify a frame label</summary><p>Scan or photograph the printed frame SKU to compare it with the order.</p><div class="actions"><button id="frameScan">Scan frame</button><button id="frameImage" class="plain">Read photo</button></div>
@@ -227,6 +243,7 @@ function store() {
     const sku = code(raw);
     const item = window.CATALOG[sku];
     const matches = sku === o.frame;
+    window.instructions.say(matches?'match':'badFrame');
     $('frameResult').className = matches ? 'notice' : 'notice bad';
     $('frameResult').textContent = (matches ? 'Frame matches. ' : 'Different frame. Expected '+o.frame+'. ') +
       (item?.kind === 'frame' ? item.name : 'No model details available for '+sku.slice(0,32)+'.');
@@ -238,9 +255,24 @@ function store() {
 }
 function assistant(run) {
   const lang = $('language'), answer = $('answer');
-  lang.value = read('lang') || 'en';
+  lang.value = read('lang') || localStorage.getItem('packcheck.lang') || 'en';
   const modelRoute = $('modelRoute');
-  modelRoute.value = read('route') || 'auto';
+  modelRoute.value = read('route')==='rules' ? 'rules' : 'auto';
+  // Never offer an unconfigured provider, including the optional CPU sidecar.
+  async function refreshRoutes(){
+    if(!modelRoute.isConnected || !navigator.onLine)return;
+    try{
+      const response=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+      if(!response.ok || !modelRoute.isConnected)return;
+      const {routes}=await response.json();
+      if(!Array.isArray(routes) || !modelRoute.isConnected)return;
+      const choices=['auto',...routes,'rules'];
+      modelRoute.replaceChildren(...choices.map(id=>new Option(routeName(id),id)));
+      modelRoute.value=choices.includes(read('route')) ? read('route') : 'auto';
+    }catch{ /* Automatic and local rules remain available. */ }
+  }
+  refreshRoutes();
+  modelRoute.closest('details').ontoggle=e=>{if(e.target.open)refreshRoutes();};
   modelRoute.onchange = () => {write('route',modelRoute.value); request++; if (last) reply(last,lastSource);};
   let last, lastSource, request = 0;
   function reply(intent,route = 'guide') {
@@ -253,6 +285,7 @@ function assistant(run) {
       speak.textContent = 'Read aloud'; speak.className = 'plain';
       speak.onclick = () => {
         speechSynthesis.cancel();
+        window.instructions.stop();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = lang.value+'-IN';
         utterance.onerror = e => {if (!['canceled','interrupted'].includes(e.error)) speak.textContent='Voice unavailable';};
@@ -294,7 +327,6 @@ function showActivity() {
   const events = run.events;
   const count = kind => events.filter(e => e.kind === kind).length;
   const blocked = Object.values(run.misses).reduce((a,b)=>a+b,0);
-  const titles = {matched:'Label matched', blocked:'Packing blocked', packed:'Packed',misrouted:'Wrong store',received:'Received',held:'Pickup blocked',completed:'Handed over'};
   const state = run.mode === 'database'?'Database':run.mode === 'session'?'Server session':'Local only';
   const queued = events.length - (run.sent?.length || 0);
   const metrics = [[blocked,'Packing blocks'],[count('misrouted'),'Wrong store scans'],[count('held'),'Pickup blocks'],[count('completed'),'Handovers']];
@@ -406,6 +438,7 @@ function upload(handle,input) {
 
 function render() {
   const view = page();
+  if(view==='activity') window.instructions.say('history');
   document.querySelector('.archLink').href = 'architecture.html?from='+view;
   document.querySelectorAll('nav a').forEach(a => {
     if (a.hash === '#'+(view==='labels'?'order':view)) a.setAttribute('aria-current','page');

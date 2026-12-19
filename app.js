@@ -5,7 +5,7 @@
 
   // ---------- persisted settings + counters ----------
   const store = Object.assign(
-    { checked: 0, caught: 0, provider: 'auto', forceOffline: false, costPerError: 1000 },
+    { checked: 0, caught: 0, provider: 'auto', forceOffline: false, costPerError: 1000, packer: 'P-01' },
     JSON.parse(localStorage.getItem(LS) || '{}')
   );
   const save = () => localStorage.setItem(LS, JSON.stringify(store));
@@ -40,7 +40,9 @@
     $('statSaved').textContent = '₹' + (store.caught * store.costPerError).toLocaleString('en-IN');
     $('costNote').textContent = `(at your estimate of ₹${Number(store.costPerError).toLocaleString('en-IN')} a mistake)`;
   }
-  function setInstr(title, sub, tone = '') {
+  function renderPacker() { $('stationLine').textContent = `station lab-1 · packer ${store.packer || 'not set'} · mock orders`; }
+  function setInstr(title, sub, tone = '', cue = 'retry') {
+    window.instructions.say(cue);
     $('instrTitle').textContent = title;
     $('instrSub').textContent = sub || '';
     $('instruction').className = 'instruction ' + tone;
@@ -68,6 +70,7 @@
   let scanned = {};
 
   function overlay(kind, title, body, btnText, onBtn) {
+    window.instructions.say(kind==='pass'?'pack':kind==='review'?'review':step==='frame'?'badFrame':'badLens');
     $('overlay').className = 'overlay ' + kind;
     $('ovIcon').textContent = kind === 'pass' ? 'Pass' : kind === 'review' ? 'Hold' : 'Stop';
     $('ovTitle').textContent = title;
@@ -79,9 +82,9 @@
 
   function prompt() {
     renderSteps(); renderOrder(scanned);
-    if (step === 'slip') setInstr('Scan the order slip', 'Point the camera at the QR code on the slip.');
-    else if (step === 'frame') setInstr('Scan the frame tag', `${orderId} needs the ${window.CATALOG[order.frame].name.toLowerCase()} frame.`);
-    else if (step === 'lens') setInstr('Scan the lens packet', `${orderId} needs ${window.CATALOG[order.lens].name}.`);
+    if (step === 'slip') setInstr('Scan the order slip', 'Point the camera at the QR code on the slip.', '', 'slip');
+    else if (step === 'frame') setInstr('Scan the frame tag', `${orderId} needs the ${window.CATALOG[order.frame].name.toLowerCase()} frame.`, '', 'frame');
+    else if (step === 'lens') setInstr('Scan the lens packet', `${orderId} needs ${window.CATALOG[order.lens].name}.`, '', 'lens');
   }
 
   function reset() {
@@ -110,10 +113,10 @@
       return; // same slip rescanned mid-order: ignore
     }
     if (step === 'slip' || step === 'done') {
-      setInstr('Slip first', `That was a ${label(kind)}. Every order starts with its slip.`, 'warn'); failSound(); return;
+      setInstr('Slip first', `That was a ${label(kind)}. Every order starts with its slip.`, 'warn', 'slip'); failSound(); return;
     }
     if (kind !== step) {
-      setInstr(`That's a ${label(kind)}`, `Scan the ${label(step)} for order ${orderId}.`, 'warn'); failSound(); return;
+      setInstr(`That's a ${label(kind)}`, `Scan the ${label(step)} for order ${orderId}.`, 'warn', step); failSound(); return;
     }
 
     const expected = order[step];
@@ -126,7 +129,7 @@
         `Needs <b>${window.CATALOG[expected].name}</b> <code>${expected}</code>.<br>
          You scanned <b>${window.CATALOG[code].name}</b> <code>${code}</code>.<br><br>
          Put it back in its tray, pick the right ${what}, then scan it.`,
-        `Swapping it`, () => { setInstr(`Swap the ${what}`, `Scan ${expected} (${window.CATALOG[expected].name}) to clear this.`, 'fail'); });
+        `Swapping it`, () => { setInstr(`Swap the ${what}`, `Scan ${expected} (${window.CATALOG[expected].name}) to clear this.`, 'fail', step); });
       return;
     }
 
@@ -136,12 +139,15 @@
     // lens correct -> order passes
     step = 'done'; store.checked++; save(); renderStats(); renderSteps(); renderOrder(scanned);
     passSound();
-    setInstr('Pack it', 'Scan the next slip when you are ready.', 'pass');
+    setInstr('Pack it', 'Scan the next slip when you are ready.', 'pass', 'pack');
+    const at = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
     overlay('pass', `Pack ${orderId}`,
-      `Frame and lens match the slip.${source && source !== 'barcode' ? `<br><small>Lens label read by ${source}.</small>` : ''}`,
+      `Frame and lens match the slip.${source && source !== 'barcode' ? `<br><small>Lens label read by ${source}.</small>` : ''}
+       <br><small>Logged: packed by ${esc(store.packer || 'unknown')} at ${at}. Traceable by order id.</small>`,
       'Next order', reset);
   }
 
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function flashSource(source) {
     if (source && source !== 'barcode') {
       $('instrSub').textContent += `  ·  read by ${source}`;
@@ -152,7 +158,7 @@
   function logToServer(payload) {
     if (!navigator.onLine) return;
     fetch('/api/check', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, provider: store.provider, station: 'lab-1' }) })
+      body: JSON.stringify({ ...payload, provider: store.provider, station: 'lab-1', packer: store.packer }) })
       .then(r => r.ok ? r.json() : null).then(j => { if (j && j.trace) lastTrace = j.trace; }).catch(() => {});
   }
   let lastTrace = null;
@@ -186,7 +192,7 @@
         text => onRaw(text, 'barcode'), () => {});
       prompt();
     } catch (e) {
-      setInstr('No camera', 'Allow camera access for this site, or type codes in Settings.', 'warn');
+      setInstr('No camera', 'Allow camera access for this site, or type codes in Settings.', 'warn', 'camera');
       console.error(e);
     }
   }
@@ -219,7 +225,7 @@
     try {
       const r = await fetch('/api/check', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
-        body: JSON.stringify({ imageDataUrl: dataUrl, source: 'photo', orderId, step: step === 'done' ? 'slip' : step, provider: store.provider, station: 'lab-1' }),
+        body: JSON.stringify({ imageDataUrl: dataUrl, source: 'photo', orderId, step: step === 'done' ? 'slip' : step, provider: store.provider, station: 'lab-1', packer: store.packer }),
       });
       if (!r.ok) throw new Error('check HTTP ' + r.status);
       return await r.json();
@@ -246,7 +252,7 @@
 
   async function photoFallback() {
     if (busy) return;
-    if (step === 'done') { setInstr('Slip first', 'Scan the next order slip before reading a label.', 'warn'); return; }
+    if (step === 'done') { setInstr('Slip first', 'Scan the next order slip before reading a label.', 'warn', 'slip'); return; }
     const canvas = grabFrame();
     if (!canvas) { setInstr('Camera still starting', 'Give it a second, then try again.', 'warn'); return; }
     busy = true; $('busy').classList.remove('hidden');
@@ -276,15 +282,34 @@
   }
 
   // ---------- settings ----------
+  const readers = {bedrock:'Claude via Bedrock',claude:'Claude API',openai:'GPT API'};
+  async function loadReaders(){
+    try {
+      const response=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+      if(!response.ok)return;
+      const {vision}=await response.json();
+      if(!Array.isArray(vision))return;
+      const options=vision.filter(key=>Object.hasOwn(readers,key));
+      const selected=$('provider').value || 'auto';
+      $('provider').replaceChildren(new Option('Automatic','auto'),...options.map(key=>new Option(readers[key],key)));
+      if(!options.includes(store.provider))store.provider='auto';
+      $('provider').value=options.includes(selected) ? selected : store.provider;
+    } catch { /* Automatic still falls back to device OCR. */ }
+  }
+  loadReaders();
+  window.addEventListener('online',loadReaders);
   function openSettings() {
-    $('provider').value = store.provider === 'gemini' ? 'auto' : store.provider; $('forceOffline').checked = store.forceOffline;
-    $('costPerError').value = store.costPerError; $('settings').classList.remove('hidden');
+    $('provider').value = store.provider;
+    if(!$('provider').value)$('provider').value='auto';
+    $('forceOffline').checked = store.forceOffline;
+    $('costPerError').value = store.costPerError; $('packer').value = store.packer || ''; $('settings').classList.remove('hidden');
   }
   $('settingsBtn').onclick = openSettings;
   $('closeSettings').onclick = () => {
     store.provider = $('provider').value; store.forceOffline = $('forceOffline').checked;
     store.costPerError = Math.max(0, Number($('costPerError').value) || 0);
-    save(); renderStats(); $('settings').classList.add('hidden');
+    store.packer = $('packer').value.trim().slice(0, 40);
+    save(); renderStats(); renderPacker(); $('settings').classList.add('hidden');
   };
   $('resetStats').onclick = () => { store.checked = 0; store.caught = 0; save(); renderStats(); };
   $('manualBtn').onclick = () => {
@@ -292,12 +317,19 @@
     $('manualCode').value = ''; $('settings').classList.add('hidden'); onRaw(v, 'manual entry');
   };
   $('photoBtn').onclick = photoFallback;
-  $('restartBtn').onclick = reset;
+  // A restart mid-order is logged, so a later trace can see the abandoned attempt.
+  $('restartBtn').onclick = () => {
+    if (orderId && (step === 'frame' || step === 'lens') && navigator.onLine) {
+      fetch('/api/trace', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'restart', orderId, step, packer: store.packer, station: 'lab-1' }) }).catch(() => {});
+    }
+    reset();
+  };
   // Unlock audio on first touch (iOS/Android need a user gesture).
   document.addEventListener('pointerdown', () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {} }, { once: true });
 
   // test hook
   window.__packcheck = { onRaw, state: () => ({ step, orderId, failing, scanned, store, lastTrace }) };
 
-  renderStats(); prompt(); startCamera();
+  renderStats(); renderPacker(); prompt(); startCamera();
 })();

@@ -11,12 +11,6 @@
   .langs button{padding:12px 6px;border:0;background:var(--paper);font:700 18px/1 var(--display);cursor:pointer}
   .langs button+button{border-left:2px solid var(--ink)}
   .langs button.on{background:var(--brown);color:#fff;border-color:var(--brown)}
-  .mic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;height:150px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);font:800 30px/1 var(--display);text-transform:uppercase;letter-spacing:.03em;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
-  .mic small{font:500 12px var(--mono);text-transform:none;letter-spacing:0;color:#B9C0BB}
-  .mic.rec{background:var(--stop);border-color:var(--stop)}
-  .mic .dot{width:14px;height:14px;border-radius:50%;background:var(--cream)}
-  .mic.rec .dot{background:#fff}
-  @media (prefers-reduced-motion:no-preference){.mic.rec .dot{animation:blink .8s steps(2) infinite}@keyframes blink{50%{opacity:0}}}
   .hint{font:500 13px var(--mono);color:var(--muted);margin:8px 0 0}
   .ask{display:flex;margin:16px 0 8px;border:2px solid var(--ink)}
   .ask input{flex:1;padding:12px;border:0;background:#fff;font-size:17px;min-width:0;border-radius:0}
@@ -43,10 +37,9 @@
   <button data-l="en">English</button><button data-l="hi">हिन्दी</button><button data-l="kn">ಕನ್ನಡ</button>
 </div>
 
-<button class="mic" id="mic" aria-label="Hold to talk"><span class="dot"></span>Hold to talk<small>let go when you finish the question</small></button>
-<p class="hint" id="hint">Ask in English, Hindi or Kannada. The answer is read out loud.</p>
+<p class="hint" id="hint">Type a question or choose a suggestion. Answers can play aloud when a voice is available.</p>
 
-<div class="ask"><input id="q" placeholder="Or type your question"><button id="send">Ask</button></div>
+<div class="ask"><input id="q" aria-label="Question" placeholder="Type your question" maxlength="500"><button id="send">Ask</button></div>
 <div class="suggest" id="suggest"></div>
 
 <div id="log"></div>
@@ -76,10 +69,15 @@ function add(html, cls){ const d=document.createElement('div'); d.className='bub
 
 async function speakText(text){
   try {
+    const {speech}=await fetch('/api/health',{cache:'no-store'}).then(r=>r.json());
+    const synthesis=speech?.synthesis;
+    if(!synthesis || (lang==='kn' && synthesis==='amazon-polly'))throw Error('Device voice');
     const r = await fetch('/api/tts', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text, lang, provider }) });
     if (!r.ok) throw new Error('tts ' + r.status);
     const url = URL.createObjectURL(await r.blob());
-    const audio = new Audio(url); await audio.play(); return;
+    const audio = new Audio(url);
+    audio.onended=audio.onerror=()=>URL.revokeObjectURL(url);
+    try{await audio.play();return;}catch(err){URL.revokeObjectURL(url);throw err;}
   } catch (e) {
     // Fallback: the phone's own voice (quality varies by language and phone).
     try { const u = new SpeechSynthesisUtterance(text); u.lang = BCP[lang]; speechSynthesis.speak(u); } catch (e2) {}
@@ -109,35 +107,6 @@ async function ask(question){
 $('send').onclick = () => { ask($('q').value); $('q').value=''; };
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('send').click(); });
 
-// ---- hold-to-talk ----
-let rec, chunks = [], stream;
-async function startRec(e){
-  e.preventDefault();
-  try {
-    stream = stream || await navigator.mediaDevices.getUserMedia({ audio: true });
-    const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
-    rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); chunks = [];
-    rec.ondataavailable = ev => chunks.push(ev.data);
-    rec.onstop = onStop; rec.start();
-    $('mic').classList.add('rec'); $('hint').textContent = 'Listening. Let go to send.';
-  } catch (err) { $('hint').textContent = 'No microphone access. Type the question instead.'; }
-}
-function stopRec(e){ e.preventDefault(); if (rec && rec.state === 'recording') rec.stop(); $('mic').classList.remove('rec'); }
-async function onStop(){
-  const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-  if (blob.size < 2000) { $('hint').textContent = 'That was too short. Keep holding while you speak.'; return; }
-  $('hint').textContent = 'Writing down what you said';
-  const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(',')[1]); fr.readAsDataURL(blob); });
-  try {
-    const r = await fetch('/api/stt', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ audio: b64, mime: blob.type, lang }) });
-    const j = await r.json(); if (!r.ok || !j.text) throw new Error('stt');
-    $('hint').textContent = 'Ask in English, Hindi or Kannada. The answer is read out loud.';
-    ask(j.text);
-  } catch (e) { $('hint').textContent = "Didn't catch that. Try again closer to the phone, or type it."; }
-}
-$('mic').addEventListener('pointerdown', startRec);
-$('mic').addEventListener('pointerup', stopRec);
-$('mic').addEventListener('pointerleave', stopRec);
 </script>
 </body>
 </html>

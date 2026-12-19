@@ -4,23 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#083637">
-<title>Saathi | Architecture</title>
+<title>Saathi | Flow architecture</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="screen.css">
 <link rel="stylesheet" href="architecture.css">
 <script type="module" src="architecture.js"></script>
 </head>
 <body>
-<header><div class="row wrap"><a href="index.html" class="brand"><img src="icon.svg" width="42" height="42" alt="">Saathi</a>
-<a id="back" href="index.html#activity">Back to station</a></div></header>
+<header><div class="row wrap"><a href="index.html" class="brand"><img src="icon.svg" width="38" height="38" alt="">Saathi</a>
+<div class="actions"><a id="back" href="index.html#activity">Back to station</a><button id="present" title="Use left and right arrows to switch views and Escape to exit" aria-pressed="false">Present</button></div></div></header>
 <main class="wrap">
-<div class="row heading"><div><div class="eyebrow">Technical view</div><h1>Inside Saathi</h1></div>
-<label id="shipmentLabel">Order on this device<select id="shipment"></select></label></div>
+<div class="row heading" id="shipmentHeading"><div><div class="eyebrow" id="live">Shipment overview</div><h1>Factory to store</h1></div>
+<div class="actions"><label id="shipmentLabel" hidden>Order <select id="shipment"></select></label>
+<a class="button" href="index.html#order" id="create">New order</a>
+<button id="refresh" class="plain" aria-label="Refresh shipment and service information">Refresh</button></div></div>
+<div class="row heading" id="scaleHeading" hidden>
+  <div><div class="eyebrow">Proposed architecture</div><h1>Scaling across factories and stores</h1></div>
+  <strong>Design only · Outside the live demo</strong>
+</div>
 <nav aria-label="Architecture">
-<a href="#workflow">Workflow</a><a href="#system">System</a><a href="#agents">Agents and runs</a>
+<a href="#workflow">Workflow</a><a href="#system">System</a><a href="#agents">Agents and runs</a><a href="#scale">Proposed scale</a>
 </nav>
 <div id="diagram"></div>
+<section id="proposal" aria-label="Proposed architecture for scale" hidden>
+  <div class="path" style="--n:3">
+    <div class="node"><code>01 / DEVICE</code><b>Factory or store</b><p>A wrong lens blocks packing immediately. The device queues the scan even when offline.</p></div>
+    <div class="node"><code>02 / SYNC</code><b>Shipment API</b><p>On reconnect, validate the station and discard duplicate events by ID.</p></div>
+    <div class="node"><code>03 / RECORD</code><b>Supabase Postgres</b><p>Save the scan and an outbox entry in one transaction. Postgres stays the source of truth.</p></div>
+  </div>
+  <div class="relay">A background worker publishes pending outbox events and retries failed sends.</div>
+  <div class="stream">
+    <div><code>04 / EVENT STREAM</code><h2>Apache Kafka</h2></div>
+    <p>Group events by shipment ID. Each consumer can read and replay them independently without delaying the next scan.</p>
+  </div>
+  <div class="outputs" role="group" aria-label="Three independent consumers of Kafka events">
+    <div class="node"><code>SEARCH</code><b>Elasticsearch</b><p>Index each event by ID so supervisors can find mismatches by order, station or date.</p></div>
+    <div class="node"><code>ALERTS</code><b>Supervisor alerts</b><p>Flag repeated wrong-lens scans at a station so a lead can check the tray.</p></div>
+    <div class="node"><code>ANALYTICS</code><b>Quality reporting</b><p>Compare mismatch rates across sites and shifts to identify where staff need support.</p></div>
+  </div>
+  <details><summary>When would we add this?</summary>
+    <p>Add Kafka when several teams need the same events at different speeds. Add Elasticsearch when measured search demand outgrows Postgres. Neither service would authorize dispatch or pickup.</p>
+    <p>Before rollout, test outages and replay under load. Use continuous consumers, deduplicate by event ID, isolate failed messages and alert on processing delays. Restrict access by site and exclude customer details from the stream.</p>
+  </details>
+</section>
+<noscript>Enable JavaScript to display the live architecture.</noscript>
 </main>
-<footer class="wrap">Synthetic orders only · Event counts reflect this device’s latest activity snapshot.</footer>
+<footer class="wrap row"><span id="status" role="status"></span><span id="build"></span></footer>
 </body>
 </html>

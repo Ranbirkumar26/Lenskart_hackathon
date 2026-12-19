@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/api/check", "destination": "/api/station?stationRoute=check" },
+    { "source": "/api/review", "destination": "/api/station?stationRoute=review" },
+    { "source": "/api/trace", "destination": "/api/station?stationRoute=trace" },
+    { "source": "/api/ask", "destination": "/api/station?stationRoute=ask" },
+    { "source": "/api/drift", "destination": "/api/station?stationRoute=drift" }
+  ]
+}

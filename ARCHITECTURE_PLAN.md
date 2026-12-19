@@ -5,7 +5,7 @@ Status on 17 Dec 2026: everything marked Built is coded, tested locally with moc
 ## Demo order
 
 1. The packing catch: a wrong lens gets blocked, and a torn label is read by the AI.
-2. The bot (30 seconds): a store staffer holds the mic and asks in Hindi or Kannada why order 1043 was blocked. The bot answers out loud in that language and cites the SOP and the check log.
+2. The bot (30 seconds): a store staffer types a question in Hindi or Kannada why order 1043 was blocked. The bot answers in that language and cites the SOP and the check log.
 3. If a technical judge wants more, show the LangSmith trace for that run, then the supervisor page, then the slide.
 
 ## Built
@@ -27,7 +27,7 @@ Status on 17 Dec 2026: everything marked Built is coded, tested locally with moc
 | Storage | Supabase Postgres with pgvector (free tier, Mumbai). Tables `checks` and `docs`, plus `match_docs` for vector and keyword search merged by rank | Falls back to memory with no keys |
 | RAG bot | Normalise the question, search SOPs and the check log, answer with citations, have a second model check it, then translate or refuse | |
 | Languages | English, Hindi, Kannada | |
-| Voice | Hold to talk. Speech-to-text with gpt-transcribe (Gemini fallback). Speech out with gpt-4o-mini-tts, then Gemini TTS, then the phone's voice | Kannada quality untested |
+| Voice | Typed questions and suggested prompts. Speech out with gpt-4o-mini-tts, then Gemini TTS, then the phone's voice | Kannada quality untested |
 
 ## Slide only, not built
 
@@ -39,7 +39,7 @@ Status on 17 Dec 2026: everything marked Built is coded, tested locally with moc
 ## Left before 19 Dec
 
 1. Ranbir adds the keys in Vercel and redeploys.
-2. Check `/api/health`, then try a real photo read, a Kannada voice question and a LangSmith trace.
+2. Check `/api/health`, then try a real photo read, a typed Kannada question and a LangSmith trace.
 3. Two rehearsals on the real phone, and a backup screen recording.
 
 ## Risks

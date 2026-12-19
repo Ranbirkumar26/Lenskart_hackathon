@@ -26,6 +26,24 @@
   .v-pass,.v-next,.v-start{color:var(--pass)}.v-fail,.v-rejected_read{color:var(--stop)}.v-review{color:var(--hold)}.v-unknown,.v-wrong_step{color:var(--muted)}
   .muted{color:var(--muted);font:500 12px/1.5 var(--mono)}
   .note{margin-top:10px;font-size:14px}
+  .tracebar{display:grid;grid-template-columns:1fr auto;gap:8px}
+  .tracebar input,.report select,.report input{font:500 18px var(--mono);padding:12px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);width:100%;box-sizing:border-box}
+  .tracebar button,.report button{padding:12px 18px;border:2px solid var(--ink);background:var(--ink);color:var(--paper);font:800 18px/1 var(--display);text-transform:uppercase;cursor:pointer}
+  .escbar{display:flex;gap:18px;align-items:baseline;font:500 13px var(--mono);color:var(--muted);margin:10px 0 0}
+  .escbar b{font:800 28px/1 var(--display);color:var(--ink)}.escbar.hot b{color:var(--stop)}
+  .tk-head{display:flex;justify-content:space-between;align-items:baseline;background:var(--cream);margin:-12px -12px 10px;padding:10px 12px;border-bottom:2px solid var(--ink)}
+  .tk-head .job{font:800 26px/1 var(--display);color:var(--ink)}
+  .tk-status{font:800 16px var(--display);text-transform:uppercase}.st-ok{color:var(--pass)}.st-bad{color:var(--stop)}
+  .who{font-size:16px;margin-bottom:8px}
+  .flag{border-left:6px solid var(--hold);padding:6px 10px;margin:8px 0;background:var(--tray)}
+  .flag b{color:var(--ink)}.flag.r0{border-left-color:var(--stop)}
+  .cause{border:2px solid var(--stop);background:#FBE3E1;padding:12px;margin-top:12px}
+  .cause .k{font:800 14px var(--display);text-transform:uppercase;color:var(--stop);letter-spacing:.04em}
+  .cause .t{font:800 22px/1.1 var(--display);color:var(--ink);margin:4px 0}
+  .report{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;padding-top:12px;border-top:2px solid var(--ink)}
+  .report .full{grid-column:1/-1}
+  .report button{background:var(--stop);border-color:var(--stop)}
+  a.ord{color:var(--ink);text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -36,6 +54,13 @@
 
 <h2>Needs your call</h2>
 <div id="pending"><div class="muted">Loading</div></div>
+
+<h2>Trace a box</h2>
+<div class="card">
+  <form class="tracebar" id="traceForm"><input id="traceInput" placeholder="ORD-1042" autocapitalize="characters" aria-label="Order id"><button>Trace</button></form>
+  <div class="escbar" id="escbar"></div>
+</div>
+<div id="trace"></div>
 
 <h2>How often the AI is wrong</h2>
 <div id="drift" class="card"></div>
@@ -49,6 +74,81 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let lastPendingIds = '';
 function ding(){ try{ const a=new (window.AudioContext||window.webkitAudioContext)(); const o=a.createOscillator(); o.frequency.value=880; o.connect(a.destination); o.start(); o.stop(a.currentTime+.2);}catch(e){} }
+
+const tm = iso => iso ? new Date(iso).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}) : '';
+const CAUSE = { no_record:'never scanned', skipped:'left without full check', hitl:'supervisor approved AI read', manual:'typed in by hand',
+  photo:'photo read, not checked', swap:'swap after a catch', restart:'restarted order', repacked:'packed twice', after_pack:'after packing' };
+let defects = {}, traced = null;
+
+async function loadEscapes(){
+  try {
+    const j = await (await fetch('/api/trace')).json();
+    defects = j.defects || defects;
+    const causes = Object.entries(j.byCause||{}).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${n} ${esc(CAUSE[k]||k)}`).join(', ');
+    $('escbar').className = 'escbar' + (j.escaped ? ' hot' : '');
+    $('escbar').innerHTML = `<span><b>${j.escaped}</b> got past the check</span><span>${causes || 'No customer reports yet. Trace any order id to see who packed it and what was verified.'}</span>`;
+  } catch(e){}
+}
+
+function verifiedRow(label, v){
+  if (!v) return `<tr><td>${label}</td><td colspan="3" class="v v-fail">not verified</td></tr>`;
+  const how = v.review ? `${esc(v.source)}, ${esc(v.review)} by ${esc(v.reviewedBy||'supervisor')}` : esc(v.source);
+  return `<tr><td>${label}</td><td><code>${esc(v.code)}</code><br><span class="muted">${esc(v.name)}</span></td><td class="muted">${how}${v.confidence!=null && v.source!=='barcode' ? '<br>'+Math.round(v.confidence*100)+'% sure':''}</td><td class="muted">${tm(v.at)}</td></tr>`;
+}
+
+function renderTrace(t, report){
+  traced = t;
+  if (!t.found && !t.escapes.length) {
+    $('trace').innerHTML = `<div class="card"><div class="tk-head"><span class="job">${esc(t.orderId)}</span><span class="tk-status st-bad">No record</span></div>
+      <div class="flag r0"><b>${esc(t.flags[0].title)}.</b> ${esc(t.flags[0].detail)}</div>${reportForm()}</div>`;
+    return;
+  }
+  const status = t.packed ? `<span class="tk-status st-ok">Passed the check</span>` : `<span class="tk-status st-bad">Never fully checked</span>`;
+  const who = t.packed ? `Packed by <b>${esc(t.packer||'unknown packer')}</b> at ${esc(t.station||'?')}, ${tm(t.packedAt)}${t.attempts>1?` <span class="muted">(${t.attempts} attempts)</span>`:''}`
+                       : `Last touched by <b>${esc(t.packer||'unknown packer')}</b> at ${esc(t.station||'?')}`;
+  const flags = t.flags.length ? t.flags.map(f=>`<div class="flag r${f.rank}"><b>${esc(f.title)}.</b> ${esc(f.detail)}</div>`).join('')
+                               : '<div class="muted">No risk flags. Frame and lens were both scanned by barcode and matched the slip.</div>';
+  const cause = report ? `<div class="cause"><div class="k">Escaped defect logged: ${esc(report.defectLabel)}</div><div class="t">Likely failure point: ${esc(report.cause.title)}</div><div>${esc(report.cause.detail)}</div></div>` : '';
+  const past = t.escapes.length ? `<p class="muted">Customer reports on this order: ${t.escapes.map(e=>`${tm(e.at)} ${esc(defects[e.defect]?.label||e.defect)} (${esc(CAUSE[e.cause]||e.cause)})`).join('; ')}</p>` : '';
+  const timeline = t.timeline.map(r=>`<tr><td class="muted">${tm(r.at)}</td><td>${esc(r.step)}</td><td><code>${esc(r.code||'')}</code><br><span class="muted">${esc(r.source||'')}</span></td><td class="v v-${esc(r.verdict)}">${esc(r.verdict.replace('_',' '))}${r.review?'<br><span class="muted">'+esc(r.review)+'</span>':''}</td></tr>`).join('');
+  $('trace').innerHTML = `<div class="card">
+    <div class="tk-head"><span class="job">${esc(t.orderId)}</span>${status}</div>
+    <div class="who">${who}</div>
+    <table>${verifiedRow('Slip', t.verified.slip)}${verifiedRow('Frame', t.verified.frame)}${verifiedRow('Lens', t.verified.lens)}</table>
+    <h3 class="muted" style="margin:14px 0 4px">What could have let it through</h3>${flags}
+    ${cause}${past}${report ? '' : reportForm()}
+    <details style="margin-top:12px"><summary class="muted">Every scan for this order (${t.timeline.length})</summary><table>${timeline}</table></details>
+  </div>`;
+}
+
+function reportForm(){
+  const opts = Object.entries(defects).map(([k,d])=>`<option value="${esc(k)}">${esc(d.label)}</option>`).join('');
+  return `<form class="report" id="reportForm">
+    <select id="defect" aria-label="What went wrong">${opts}</select>
+    <input id="reporter" placeholder="Your name" value="supervisor" maxlength="40" aria-label="Your name">
+    <input class="full" id="note" placeholder="What the customer said (optional)" maxlength="300">
+    <button class="full">Report escaped defect</button></form>`;
+}
+
+async function trace(order){
+  $('trace').innerHTML = '<div class="card muted">Tracing</div>';
+  const r = await fetch('/api/trace?order=' + encodeURIComponent(order));
+  const j = await r.json();
+  if (!r.ok) { $('trace').innerHTML = `<div class="card muted">${esc(j.error||'Trace failed')}</div>`; return; }
+  $('traceInput').value = j.orderId; renderTrace(j);
+}
+$('traceForm').onsubmit = e => { e.preventDefault(); const v = $('traceInput').value.trim(); if (v) trace(v); };
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'reportForm' || !traced) return;
+  e.preventDefault();
+  const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Logging';
+  const r = await fetch('/api/trace', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ action:'report', orderId: traced.orderId, defect: $('defect').value, note: $('note').value, reporter: $('reporter').value }) });
+  const j = await r.json();
+  if (!r.ok) { btn.disabled = false; btn.textContent = 'Report escaped defect'; btn.insertAdjacentHTML('afterend', `<div class="full muted">${esc(j.error || 'Report failed')}</div>`); return; }
+  renderTrace(j.trace, j.report); loadEscapes(); load();
+});
+document.addEventListener('click', e => { const a = e.target.closest('a.ord'); if (!a) return; trace(a.dataset.order); $('traceInput').scrollIntoView({behavior:'smooth', block:'center'}); });
 
 async function decide(id, decision){
   await fetch('/api/review', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id, decision, reviewer:'supervisor' }) });
@@ -76,12 +176,13 @@ async function load(){
     <div class="note">${d.alert ? 'Drift alert. You are rejecting more than ' + Math.round(d.threshold*100) + '% of AI reads. Clean the camera lens and check the lighting (SOP-06), and keep packing with barcodes.' : 'If you reject more than ' + Math.round(d.threshold*100) + '% of AI reads (after at least 3), this turns red.'}</div>`;
   $('recent').innerHTML = j.recent.map(c => `<tr>
       <td class="muted">${new Date(c.created_at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</td>
-      <td>${esc(c.order_id||'')}<br><span class="muted">${esc(c.step||'')}</span></td>
+      <td>${c.order_id ? `<a class="ord" data-order="${esc(c.order_id)}">${esc(c.order_id)}</a>` : ''}<br><span class="muted">${esc(c.step||'')}</span></td>
       <td><code>${esc(c.scanned_code||'')}</code><br><span class="muted">${esc(c.source||'')}</span></td>
       <td class="v v-${esc(c.verdict)}">${esc(c.verdict.replace('_',' '))}${c.review_status?'<br><span class="muted">'+esc(c.review_status)+'</span>':''}</td></tr>`).join('');
   $('meta').textContent = `Saved to ${j.dbMode === 'supabase' ? 'the database' : 'memory only (resets on restart)'}. Updates every 2 seconds.`;
 }
-load(); setInterval(load, 2000);
+load(); setInterval(load, 2000); loadEscapes(); setInterval(loadEscapes, 10000);
+const q = new URLSearchParams(location.search).get('order'); if (q) trace(q);
 </script>
 </body>
 </html>

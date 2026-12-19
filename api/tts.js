@@ -1,3 +1,4 @@
+import { synthesis, narrate } from '../lib/speech.js';
 import { speak } from '../lib/llm.js';
 import { LANGS } from '../lib/askGraph.js';
 import { body, send } from '../lib/http.js';
@@ -7,8 +8,10 @@ export default async function handler(req, res) {
     const b = await body(req);
     const text = String(b.text || '').slice(0, 1500);
     if (!text) return send(res, 400, { error: 'text required' });
-    const r = await speak(text, LANGS[b.lang] || 'English', b.provider === 'gemini' ? 'gemini' : 'openai');
+    res.setHeader('Cache-Control','private, no-store');
+    if(synthesis && b.lang==='kn')return send(res,422,{error:'Use a device voice for Kannada'});
+    const r = synthesis ? await narrate(text,b.lang) : await speak(text, LANGS[b.lang] || 'English', b.provider === 'gemini' ? 'gemini' : 'openai');
     res.setHeader('Content-Type', r.mime); res.setHeader('X-TTS-Provider', r.provider);
     res.status(200).send(r.audio);
-  } catch (e) { console.error(e); send(res, 502, { error: 'text to speech failed' }); }
+  } catch (e) { console.error('Speech synthesis failed',e.name); send(res, 502, { error: 'text to speech failed' }); }
 }

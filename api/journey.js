@@ -2,11 +2,11 @@ import { body, send, runGraph } from '../lib/http.js';
 import { sb } from '../lib/db.js';
 import { preferredRoute } from '../lib/providers.js';
 import { storeGraph } from '../lib/storeGraph.js';
-import { stages, uuid } from '../journey/order.js';
+import { stages, uuid, eventTitles } from '../journey/order.js';
 
 // A random shipment key scopes each synthetic demo log. No order or product data is synced.
 const memory = new Map();
-const kinds = ['matched','blocked','packed','misrouted','received','held','completed'];
+const kinds = Object.keys(eventTitles);
 function safeEvent(e) {
   return e && typeof e.id === 'string' && uuid.test(e.id) && typeof e.station === 'string' && kinds.includes(e.kind) && /^[A-Z0-9][A-Z0-9._+-]{0,31}$/.test(e.station)
     && (['matched','blocked'].includes(e.kind) ? stages.includes(e.step) : e.step === '')
@@ -27,10 +27,10 @@ export default async function handler(req,res) {
       return send(res,400,{error:'Invalid shipment events'});
     const rows = events.map(({id,kind,station,step,time}) => ({shipment:key,id,kind,station,step,time}));
     if (!sb) {
-      if (!memory.has(key) && memory.size >= 500) memory.delete(memory.keys().next().value);
+      if (rows.length && !memory.has(key) && memory.size >= 500) memory.delete(memory.keys().next().value);
       const log = memory.get(key) || new Map();
       for (const row of rows) if (!log.has(row.id) && log.size < 1000) log.set(row.id,row);
-      memory.set(key,log);
+      if (rows.length) memory.set(key,log);
       return send(res,200,{mode:'session',events:[...log.values()]});
     }
     const table = () => sb.from('journey_events');

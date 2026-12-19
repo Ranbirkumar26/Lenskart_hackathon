@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saathi | Demo guide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#123634;background:#f6f6f0;font:16px/1.55 system-ui,sans-serif}main,header>div{max-width:970px;margin:auto;padding:24px}
+header{background:#073d39;color:white}header>div{padding-block:42px}
+h1{margin:10px 0 14px;line-height:1.06;font-size:clamp(32px,6vw,58px);letter-spacing:-.045em}header p{color:#cfebe3;max-width:66ch;margin:0 0 16px}
+small,.tag{font:700 12px/1.4 system-ui;letter-spacing:.09em;text-transform:uppercase}.tag{color:#32756a}
+nav{display:flex;gap:10px;flex-wrap:wrap}nav a,button{display:inline-block;padding:9px 14px;background:#d6fa90;color:#12453e;border:none;font:inherit;font-weight:650;border-radius:8px;cursor:pointer;text-decoration:none}
+nav a+a{color:white;background:#265954}a{color:#056258;font-weight:680;text-underline-offset:3px}
+#bar{position:sticky;top:0;background:#f6f6f0;display:flex;align-items:center;gap:18px;padding:14px 0;z-index:1}progress{flex:1;min-width:20px;height:10px;accent-color:#107369}#bar button{font-size:14px;background:#e1e8de}
+main{padding-top:0}article{scroll-margin-top:86px;background:white;border-radius:15px;padding:22px 26px;margin:14px 0;border:1px solid #d9e4db}article:has(input:checked){border-color:#72b194;background:#f0f8ef}
+h2{font-size:24px;letter-spacing:-.035em;line-height:1.2;margin:6px 0 16px}p{margin:10px 0}label{display:flex;align-items:center;gap:7px;float:right;font-size:14px;cursor:pointer}input{width:20px;height:20px;accent-color:#086055}
+code{background:#f3f5ee;font:600 15px monospace;padding:3px 5px;border-radius:4px;white-space:nowrap}
+.copy{background:#e7f2ef;margin:3px 4px 3px 0;font:600 15px monospace}.copy:after{content:'Copy';font:500 12px system-ui;margin-left:11px;color:#386761}.copy.ok:after{content:'Copied'}
+li{margin:8px 0}ol,ul{padding-left:23px}.hint{border-left:3px solid #93b549;padding-left:13px;color:#41645b;font-size:15px}.links{display:flex;gap:8px 18px;flex-wrap:wrap;margin:12px 0}
+details{margin-top:14px}summary{cursor:pointer;font-weight:700}footer{font-size:14px;margin:25px 0 50px} @media(max-width:540px){main,header>div{padding-inline:14px}article{padding:16px}h2{font-size:21px;clear:both}label{margin-bottom:6px}#bar{gap:9px;font-size:14px}.copy{padding:9px}}
+</style></head><body>
+<header><div><small>Saathi &nbsp; / &nbsp; Staff assistance</small>
+<h1>One order, two stations</h1>
+<p>Start with a fresh order and catch a lens error before dispatch. Then follow the package to pickup. Keep this guide open in a separate tab.</p>
+<nav><a href="/journey/index.html#order">Start a new order</a><a href="/journey/architecture.html">View architecture</a></nav>
+</div></header>
+<main>
+<div id="bar"><b id="count" aria-live="polite"></b><progress></progress><button id="reset">Reset checklist</button></div>
+<p><b>Use synthetic data only.</b> Open the links below in the same browser to keep your order in view. The factory and store share a package QR. The original packing station has separate sample orders.</p>
+<div class="links"><a href="#shipment">Order desk</a><a href="#station">Packing Check</a><a href="#supervisor">Supervisor</a><a href="#help">Staff Q&amp;A</a><a href="#drift">Drift</a></div>
+<article id="shipment"><span class="tag">01 / Order desk</span><h2>Make six labels</h2>
+<p>Choose <b>New order</b>. Keep the generated order ID and save it for pickup. Keep destination <code>BLR-04</code> and the default item codes. Choose <b>Progressive</b>, then <b>Generate labels</b>.</p>
+<p>On one screen, select <b>Pack on this device</b>. With two screens, display or print the sheet and scan the order slip in Factory on the second device. You can also expand <b>Copy transfer code</b> and paste the complete slip.</p>
+<p class="hint">To rehearse offline, open the journey on each device online first. Wait for <b>Saved on device</b>, then disconnect. Keep the guide tab open.</p></article>
+<article><span class="tag">02 / Factory</span><h2>Catch a mismatched right lens</h2>
+<div class="links"><a href="/journey/index.html#factory">Open factory</a></div>
+<p>Choose a spoken language, tap <b>Listen</b> once, then turn on <b>Auto after scan</b> for the next steps. Use the QR scanner, upload a label with <b>Read image</b>, or copy each code below into the input and press <b>Check</b>.</p>
+<ol><li>Frame <button class="copy">FRM-E14567-BLK</button></li><li>Left packet <button class="copy">L-125</button></li><li>Spare right packet <button class="copy">R-350</button> Look for <b>Packing blocked</b>. The package QR stays locked.</li><li>Correct right packet <button class="copy">R-250</button> The package QR appears. Print it or keep it on screen.</li></ol>
+<details><summary>Try offline OCR with a text-only label</summary>
+<p>Before entering the frame code, download the sample below. Select <b>Read image</b> and upload it. Check the proposed text before confirming. The SKU reader can defer to Tesseract when uncertain.</p><button id="sample">Download frame label PNG</button></details></article>
+<article><span class="tag">03 / Receiving</span><h2>Send the box to the wrong store</h2>
+<div class="links"><a href="/journey/index.html#store">Open store</a></div>
+<p>Click <b>Open store</b>. If a previous package is open, choose <b>Receive another package</b>. Enter <button class="copy">DEL-72</button> and click <b>Use local package</b> or scan the dispatch QR on another device. Confirm the wrong-store warning. Change the store to <button class="copy">BLR-04</button> and retry.</p>
+<p class="hint">The store needs the package QR generated after packing. The original order slip starts the factory step.</p></article>
+<article><span class="tag">04 / Store guide</span><h2>Answer a customer's questions</h2>
+<p><b>Packing history</b> should show one right-lens correction. Switch the reply language between English, Hindi and Kannada. Try <b>Read aloud</b> if the device has a matching voice.</p>
+<ul><li>Open <b>Frame details</b>, then <b>Identify a frame label</b>. Enter the matching frame code or try <button class="copy">FRM-S2210-GLD</button> to catch a mismatch.</li>
+<li>Try <b>Explain lens</b>, <b>Price and warranty</b> and <b>After-sales</b>. Use these sample answers only for training.</li>
+<li>Reconnect. Open <b>Model routing</b>. Try the available routes one at a time. On the hosted preview, choose Bedrock Claude, then Bedrock GPT. Type a question and select <b>Ask</b>. The shortcut buttons always use the guide.</li></ul>
+<button class="copy">Explain progressive lenses</button><button class="copy">Can I get a refund?</button><button class="copy">My lenses cause headaches</button>
+<p class="hint">The last prompt should escalate for human help. A model selects a topic. The device combines it with this order. Check the route under the answer for a fallback.</p></article>
+<article><span class="tag">05 / Handover</span><h2>Verify pickup and sync the history</h2>
+<p>Try <button class="copy">NO-ORDER</button> at pickup. Expect a block. Scan the original pickup reference or type the generated order ID. Confirm handover. Receive the same package again on this device to check duplicate protection.</p>
+<p>Reconnect all devices and open <b>Activity</b>. Choose the shipment and <b>Refresh activity</b>. Look for zero pending events, one packing block, one wrong-store scan, one pickup block and one handover. A clean run with exactly these attempts records nine events.</p>
+<div class="links"><a href="/journey/index.html#activity">Open activity</a></div>
+<p class="hint">Look for Database when using Supabase. Server session means storage is temporary. Offline devices cannot coordinate simultaneous pickups.</p></article>
+<article><span class="tag">06 / Architecture</span><h2>Show how the decisions were made</h2>
+<p>Keep the diagram visible alongside the order desk. Try a spare lens to show the block, then correct it. After pickup, choose <b>Show flow</b>. Click <b>Present</b>, use the left and right arrows to move between views, and press Escape to exit.</p>
+<div class="links"><a href="/journey/architecture.html">Open architecture</a></div>
+<p>After Agents and runs, open <a href="/journey/architecture.html#scale">Proposed scale</a> for the design discussion. Kafka and Elasticsearch are disabled in the demo.</p>
+<p>Stay on the same browser and deployment. <b>Workflow</b> follows your order and blocked attempts. <b>System</b> shows device, server, sync and model routes. <b>Agents and runs</b> displays recent attempts, timing, selected route and run IDs when available. Expand routing and OCR notes.</p>
+<p>Check the “Used” label. A configured provider may time out or be overruled by a local rule. Packing and pickup decisions always use code comparisons.</p></article>
+<article id="station"><span class="tag">07 / Packing Check</span><h2>Run the original three-scan station</h2>
+<div class="links"><a href="/index.html">Open station</a><a href="/labels.html">Printable demo labels</a></div>
+<p>This station has its own sample orders. In <b>Settings</b> enter a packer badge, adjust estimated cost per error and choose the label reader. Select <b>Done</b>. Use the camera or reopen <b>Settings</b> for each code, paste it and press <b>Enter</b>.</p>
+<ol><li>Start <button class="copy">ORD-1042</button> then try <b>Start this order again</b>. Rescan the slip.</li><li>Scan <button class="copy">FRM-E14567-BLK</button> then <button class="copy">LNS-BLU-175</button> to trigger the wrong-lens stop.</li><li>Acknowledge the stop and replace the lens with <button class="copy">LNS-BLU-125</button>. Check the pass screen for your badge. Review checked orders, mistakes caught and estimated savings. <b>Reset counts</b> clears the local counters.</li></ol>
+<details><summary>Two more orders and a torn-label test</summary>
+<p>Gold frame and progressive lens</p><button class="copy">ORD-1043</button><button class="copy">FRM-S2210-GLD</button><button class="copy">LNS-PRG-200</button>
+<p>Blue frame and anti-glare lens</p><button class="copy">ORD-1044</button><button class="copy">FRM-K0931-BLU</button><button class="copy">LNS-AR-075</button>
+<p>Cover only the QR on the dashed lens label. Keep the printed code visible. Use <b>Label won't scan? Read it from a photo</b>. Select Claude via Bedrock if configured. To compare, select <b>Read labels on this phone only</b> in Settings. Allow camera access.</p></details></article>
+<article id="supervisor"><span class="tag">08 / Supervisor</span><h2>Trace a box and review a reading</h2>
+<div class="links"><a href="/supervisor.html">Open supervisor</a></div>
+<p>Under <b>Trace a box</b>, enter <button class="copy">1042</button> and click <b>Trace</b>. Inspect the packer, retries, corrected lens, flags and timeline. To rehearse a complaint, select a defect, add a synthetic note and click <b>Report escaped defect</b>. Check the suggested cause and tally. Reports on a shared database persist.</p>
+<p>If an uncertain photo creates a pending review, open <b>Needs your call</b> in a second tab. Compare the proposed code to the physical label. Select <b>Matches</b> or <b>Doesn't match</b> and watch the station respond. High-confidence scans skip this queue.</p></article>
+<article id="help"><span class="tag">09 / Staff Q&amp;A</span><h2>Ask for a packing procedure</h2>
+<div class="links"><a href="/help.html">Open Staff Q&amp;A</a></div>
+<p>Select English, Hindi or Kannada. Use a suggested question or type <button class="copy">What is the correct order of scans for a packing check?</button> Then ask <button class="copy">What happened to ORD-1042?</button> after a station run.</p>
+<p>Check the answer and supporting sources. The help service can retrieve Supabase records, draft with Claude and check support with GPT. It can decline an unsupported question. Read-aloud support for answers varies by device. Scan instructions use bundled recordings.</p></article>
+<article id="drift"><span class="tag">10 / Drift dashboard</span><h2>Review label accuracy</h2>
+<div class="links"><a href="/drift.html">Open dashboard</a><a href="/api/health">Service status</a></div>
+<p>Compare recent scans with the baseline if available. In an isolated test database, select <b>Run drift drill</b> to add six simulated uncertain reads, four rejected. Check rejection rate, confidence, swapped items, readers and language breakdown. <b>Export rejected reads</b> downloads a CSV. Click <b>Clear drill</b> afterwards.</p>
+<p>Use the dashboard in read-only mode on shared deployments. Kafka and Elasticsearch appear in the proposed architecture and stay off for this demo.</p></article>
+<footer>Demo guide · Checklist progress stays on this browser. Resetting it leaves all order histories intact. Keep real customer and staff information out of the demo.</footer>
+</main>
+<script>
+for(const a of document.querySelectorAll('a[href^="/"]')){
+ a.target='_blank';a.rel='noopener';
+}
+const boxes=[], bar=document.querySelector('progress');
+for(const [i,article] of [...document.querySelectorAll('article')].entries()){
+ const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';
+ label.append(input,'Done');article.prepend(label);boxes.push(input);
+ input.checked=localStorage.getItem('explore.step.'+i)==='yes';
+ input.onchange=()=>{localStorage.setItem('explore.step.'+i,input.checked?'yes':'no');update()};
+}
+function update(){bar.max=boxes.length;bar.value=boxes.filter(b=>b.checked).length;document.getElementById('count').textContent=bar.value+' of '+bar.max+' done'}
+document.getElementById('reset').onclick=()=>{boxes.forEach((b,i)=>{b.checked=false;localStorage.removeItem('explore.step.'+i)});update()};update();
+for(const b of document.querySelectorAll('.copy'))b.onclick=async()=>{
+ try{await navigator.clipboard.writeText(b.textContent);b.classList.add('ok');setTimeout(()=>b.classList.remove('ok'),1300)}
+ catch{prompt('Copy this value',b.textContent)}
+};
+document.getElementById('sample').onclick=()=>{
+ const c=document.createElement('canvas');c.width=900;c.height=180;const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,900,180);
+ g.fillStyle='black';g.font='80px monospace';g.fillText('FRM-E14567-BLK',50,110);
+ const a=document.createElement('a');a.href=c.toDataURL();a.download='FRM-E14567-BLK.png';a.click();
+}
+</script></body></html>

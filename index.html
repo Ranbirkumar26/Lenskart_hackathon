@@ -7,20 +7,26 @@
 <link rel="icon" href="data:,">
 <title>Packing Check</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/voice/player.css">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">Packing Check<small>station lab-1 · mock orders</small></div>
+  <div class="brand">Packing Check<small id="stationLine">station lab-1 · mock orders</small></div>
   <nav class="navlinks"><a href="help.html">Ask</a><a href="supervisor.html">Supervisor</a><button id="settingsBtn">Settings</button></nav>
 </header>
 
-<a href="journey/index.html" style="display:block;text-align:center;padding:10px;background:#083637;color:white;font-weight:600">Saathi · Factory to store</a>
+<div style="display:flex;flex-wrap:wrap;background:#083637;color:white;text-align:center;font-weight:600">
+  <a href="journey/index.html" style="flex:auto;padding:10px;color:inherit">Saathi · Factory to store</a>
+  <a href="journey/explore.html" style="flex:auto;padding:10px;color:inherit">Demo guide</a>
+  <a href="journey/architecture.html?from=station" style="flex:auto;padding:10px;color:#b9ecd0">Architecture</a>
+</div>
 <div class="tally" aria-live="polite">
   <span>checked <b id="statChecked">0</b></span>
   <span>caught <b id="statCaught">0</b></span>
   <span>saved <b id="statSaved">₹0</b> <span id="costNote">(assumed)</span></span>
 </div>
 
+<div data-instructions></div>
 <ol class="steps" id="steps">
   <li data-step="slip"><span class="n">1</span>Slip</li>
   <li data-step="frame"><span class="n">2</span>Frame</li>
@@ -48,17 +54,18 @@
   <div class="overlay-icon" id="ovIcon"></div>
   <div class="overlay-title" id="ovTitle"></div>
   <div class="overlay-body" id="ovBody"></div>
+  <div data-instructions></div>
   <button id="ovBtn" class="overlay-btn"></button>
 </div>
 
 <div id="settings" class="sheet hidden">
   <h2>Settings</h2>
+  <label>Packer on this station (name or badge id, saved with every check)
+    <input id="packer" placeholder="P-01" maxlength="40">
+  </label>
   <label>Who reads torn labels
     <select id="provider">
-      <option value="auto">Automatic · Bedrock first</option>
-      <option value="bedrock">Claude via Bedrock</option>
-      <option value="claude">Claude API</option>
-      <option value="openai">GPT API</option>
+      <option value="auto">Automatic</option>
     </select>
   </label>
   <label class="row"><input type="checkbox" id="forceOffline"> Read labels on this phone only (no AI)</label>
@@ -80,6 +87,7 @@
 <script src="vendor/tesseract.min.js"></script>
 <script src="data.js"></script>
 <script src="match.js"></script>
+<script src="/voice/player.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

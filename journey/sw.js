@@ -1,8 +1,9 @@
 // Only controls /journey/. Other stations and API responses are never cached.
-const version = 'saathi-journey-v6';
+const version = 'saathi-journey-v11';
 const assets = [
-  '../ocr/reader.js','../ocr/weights.json','./telemetry.js','./printed.js','./architecture.html','./architecture.css','./architecture.js',
-  './index.html','./main.js','./scan.js','./order.js','./advice.js','./screen.css','./manifest.webmanifest','./icon.svg',
+  ...['player.js','player.css','timing.json','prompts.json','en.mp3','hi.mp3','kn.mp3'].map(f=>'../voice/'+f),
+  '../ocr/reader.js','../ocr/weights.json','./telemetry.js','./printed.js','./architecture.html','./architecture.css','./architecture.js','./flow.js','./graph-snapshot.js',
+  './index.html','./explore.html','./main.js','./scan.js','./order.js','./advice.js','./screen.css','./manifest.webmanifest','./icon.svg',
   '../data.js','../vendor/qrcode.js','../vendor/jsQR.js','../vendor/html5-qrcode.min.js','../vendor/tesseract.min.js',
   '../vendor/worker.min.js','../vendor/lang/eng.traineddata.gz',
   ...['','simd-','relaxedsimd-'].map(v => '../vendor/tess-core/tesseract-core-' + v + 'lstm.wasm.js'),

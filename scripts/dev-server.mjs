@@ -6,8 +6,9 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(fileURLToPath(import.meta.url), '../..');
+const {rewrites} = JSON.parse(await readFile(join(root,'vercel.json'),'utf8'));
 const port = Number(process.argv[2] || 3000);
-const types = { '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.gz': 'application/gzip', '.wasm': 'application/wasm' };
+const types = { '.mp3':'audio/mpeg', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.gz': 'application/gzip', '.wasm': 'application/wasm' };
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -16,6 +17,12 @@ http.createServer(async (req, res) => {
   res.send = s => { res.end(s); return res; };
   try {
     if (url.pathname.startsWith('/api/')) {
+      const rule = rewrites.find(r => r.source === url.pathname);
+      if (rule) {
+        const destination = new URL(rule.destination,url);
+        url.pathname = destination.pathname;
+        for (const [key,value] of destination.searchParams) url.searchParams.set(key,value);
+      }
       const name = url.pathname.slice(5).replace(/[^a-z]/g, '');
       const mod = await import(join(root, 'api', name + '.js'));
       req.query = Object.fromEntries(url.searchParams);

@@ -9,7 +9,6 @@ import { elasticEnabled, pipelineStats } from '../lib/search.js';
 import { drain } from '../lib/consumer.js';
 import { body, send } from '../lib/http.js';
 
-export const config = { maxDuration: 20 };
 const DAYS = 15;
 
 async function seed({ replace = false } = {}) {

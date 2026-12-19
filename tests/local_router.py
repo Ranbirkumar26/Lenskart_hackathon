@@ -1,8 +1,9 @@
 """Opt-in smoke test for the Qwen sidecar. Only sends to a local app."""
 import json
+import os
 from urllib.request import Request, urlopen
 
-base = 'http://127.0.0.1:3000/api/'
+base = 'http://127.0.0.1:' + str(int(os.getenv('DEMO_PORT', '3000'))) + '/api/'
 with urlopen(base+'health') as r:
     assert 'local' in json.load(r)['routes']
 for question, intent in [('What is the warranty?', 'policy'),

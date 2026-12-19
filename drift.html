@@ -107,6 +107,7 @@ function tiles(j) {
     { v: pct(b.rejectRate), k: 'rejected in the baseline' },
     { v: l.sureShare == null ? '-' : pct(l.sureShare), k: 'photo reads the AI was sure of today', alert: j.certaintyAlert },
     { v: l.photoReads, k: 'photo reads today' },
+    { v: j.escapes ? j.escapes.count : 0, k: 'boxes that got past the check (customer reports, 15 days)', alert: j.escapes && j.escapes.count > 0 },
   ];
   $('tiles').innerHTML = t.map(x => `<div class="tile${x.alert ? ' alert' : ''}"><b>${esc(x.v)}</b><span class="muted">${esc(x.k)}</span></div>`).join('');
   $('tilesNote').textContent = `Today means the last 24 hours of real scans${l.drillRows ? `, including ${l.drillRows} drill rows` : ''}. The baseline is ${b.rows} synthetic rows from the two weeks before, labelled as synthetic.`;

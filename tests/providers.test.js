@@ -108,3 +108,20 @@ test('help bot grades a Claude draft with GPT when both Bedrock routes are confi
   assert.equal(r.grounded,true);
   assert.equal(r.citations.length,1);
 });
+
+test('Vercel needs AWS authentication as well as model IDs', t=>{
+  const keys=['VERCEL','BEDROCK_ROLE_ARN','AWS_BEARER_TOKEN_BEDROCK','AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY'];
+  const original=keys.map(k=>process.env[k]);
+  t.after(()=>keys.forEach((k,i)=>{
+    if (original[i] === undefined) delete process.env[k];
+    else process.env[k]=original[i];
+  }));
+  keys.forEach(k=>delete process.env[k]);
+  process.env.VERCEL='1';
+  process.env.BEDROCK_CLAUDE_MODEL_ID='test-claude';
+  process.env.BEDROCK_GPT_MODEL_ID='test-gpt';
+  assert.deepEqual(plan(),[]);
+  process.env.BEDROCK_ROLE_ARN='arn:aws:iam::000000000000:role/Preview';
+  assert.deepEqual(plan(),['bedrock','bedrock-gpt']);
+  assert.deepEqual(plan('auto',true),['bedrock']);
+});

@@ -13,14 +13,18 @@
 <script defer src="../vendor/html5-qrcode.min.js"></script>
 <script defer src="../vendor/jsQR.js"></script>
 <script defer src="../vendor/tesseract.min.js"></script>
+<script defer src="/voice/player.js"></script>
 <script type="module" src="main.js"></script>
+<link rel="stylesheet" href="/voice/player.css">
 </head>
 <body>
 <header><div class="row wrap"><a href="../index.html" class="brand"><img src="icon.svg" width="42" height="42" alt="">Saathi</a>
+<a href="explore.html" target="_blank" rel="noopener">Demo guide</a>
 <a class="archLink" href="architecture.html">Architecture</a><span id="connection" role="status">Preparing offline files</span></div></header>
 <nav class="wrap" aria-label="Workspace">
 <a href="#order">New order</a><a href="#factory">Factory</a><a href="#store">Store</a><a href="#activity">Activity</a>
 </nav>
+<div class="wrap"><div data-instructions></div></div>
 <main class="wrap" id="main"></main>
 <footer class="wrap">Training workspace · Use synthetic orders only</footer>
 <dialog id="capture">

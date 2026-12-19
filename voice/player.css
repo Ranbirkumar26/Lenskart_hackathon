@@ -1,0 +1,9 @@
+.cue{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;color:#124642;font:600 15px/1.3 system-ui,sans-serif}
+.cue select,.cue button,.cue label{width:auto;min-height:40px;display:inline-flex;align-items:center;gap:6px;border:1px solid #aec8c4;border-radius:9px;padding:7px 10px;margin:0;color:#113d3b;background:#fff;font:inherit;cursor:pointer}
+.cue button{background:#094d45;border-color:#094d45;color:white}
+.cue input[type=checkbox]{margin:0;padding:0;min-height:0;width:17px;height:17px;accent-color:#094d45}
+.cue small,.cue output:not(:empty){font:500 16px/1.5 system-ui,sans-serif;flex-basis:100%;color:inherit}
+.cue output:empty{display:none}
+.overlay .cue{color:#fff}
+.overlay{overflow-y:auto}
+@media print{.cue{display:none}}

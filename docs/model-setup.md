@@ -2,7 +2,7 @@
 
 ## Choose a server
 
-Run `npm ci` with Node 20 or newer. Start the local web app with `node scripts/dev-server.mjs 3000`. Open `/journey/index.html` and wait for **Saved on device** on every demo device. The local station, SKU reader, Tesseract and store guide shortcuts work without credentials.
+Run `npm ci` with Node 22 or newer. Start the local web app with `node scripts/dev-server.mjs 3000`. Open `/journey/index.html` and wait for **Saved on device** on every demo device. The local station, SKU reader, Tesseract and store guide shortcuts work without credentials.
 
 For Vercel, deploy the repository root from the branch containing this file. Check the deployment commit before recording. Use the project’s Environment Variables settings for the relevant Preview or Production environment. Redeploy after changes. Keep keys out of public variables, the repository, screenshots and browser code. Protect paid endpoints with host access controls, request limits and provider budgets before exposing them.
 
@@ -18,7 +18,9 @@ Both inference profiles below answered a short store topic request through Bedro
 
 Claude image requests use Bedrock InvokeModel with the native Messages format. Text routes use Converse. A live test sent a synthetic label using the app-generated InvokeModel request through AWS Core. Replaying the live response in the packing graph read LNS-BLU-175 and blocked order ORD-1042, which required LNS-BLU-125. This exercised the payload and decision logic separately from Vercel authentication.
 
-The AWS SDK uses its default credential chain. Prefer a workload role with limited Bedrock invocation permissions. Where temporary credentials are needed, configure AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_SESSION_TOKEN together in the server secret settings. Renew before expiration. Inference profiles require access to the profile and the destination model resources. No AWS credentials are copied from chat connections to the app.
+On Vercel set `BEDROCK_ROLE_ARN` for the selected Preview branch to use Vercel OIDC and a 15-minute AWS session. Scope the role trust to the exact team issuer, audience and preview subject for this project. The default Vercel subject covers all preview branches in the project. Restrict `bedrock:InvokeModel` to the chosen profiles and their destination models. No static AWS keys are required.
+
+Without a role ARN, the AWS SDK uses its default credential chain. Prefer a workload role with limited Bedrock invocation permissions. Where temporary credentials are needed, configure AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_SESSION_TOKEN together in the server secret settings. Renew before expiration. Inference profiles require access to the profile and the destination model resources. No AWS credentials are copied from chat connections to the app.
 
 Automatic routing tries Bedrock Claude, Bedrock GPT, direct Claude, direct GPT and finally the optional local topic service. Only configured routes are attempted. A preference moves a route to the front. Local CPU and local rules selections stay local. Store topic selection limits each request to 3.5 seconds within an 8.2 second budget. The original packing station uses Claude via Bedrock, direct Claude or direct GPT for vision. Its help graph uses configured cloud routes. The original audio endpoints and embeddings have separate provider requirements.
 
@@ -33,7 +35,7 @@ Automatic routing tries Bedrock Claude, Bedrock GPT, direct Claude, direct GPT a
 | SUPABASE_URL | Project URL |
 | SUPABASE_SERVICE_ROLE_KEY | Server-only database access |
 
-Run `supabase/journey.sql` on the intended database to enable persistent journey events. The original station additionally uses `supabase/schema.sql`. Without Supabase, the dev server stores activity in process memory. Serverless instances can have separate histories. Browser records remain local to each device. Use synthetic data. Typed questions go to configured providers and may enter LangSmith if enabled. The store app sends the question and provider choice without attaching the order record. Browser route logs contain route names, IDs and durations.
+Prefer a dedicated `SUPABASE_SECRET_KEY` stored as a sensitive server variable. The older service role key takes precedence if both are set. For a new demo database, apply `supabase/schema.sql`, `supabase/002_drift.sql`, `supabase/003_trace.sql`, `supabase/journey.sql` and `supabase/004_access.sql` in order. Existing projects should apply only the missing changes. Check Data API grants for the server role and leave row-level security enabled. Without Supabase, the dev server stores activity in process memory. Serverless instances can have separate histories. Browser records remain local to each device. Use synthetic data. Typed questions go to configured providers and may enter LangSmith if enabled. The store app sends the question and provider choice without attaching the order record. Browser route logs contain route names, IDs and durations.
 
 ## Optional local language model
 

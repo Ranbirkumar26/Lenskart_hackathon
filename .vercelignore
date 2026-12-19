@@ -1,3 +1,7 @@
 supabase
 *.md
 scripts
+
+tests
+ocr/train.py
+ocr/batch.mjs
