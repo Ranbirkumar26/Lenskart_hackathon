@@ -1,5 +1,11 @@
 {
-  "functions": { "api/tts.js": { "includeFiles": "node_modules/@echogarden/espeak-ng-emscripten/espeak-ng.data" } },
+  "functions": {
+    "api/tts.js": {
+      "includeFiles": "node_modules/{saathi-voices/*,@echogarden/espeak-ng-emscripten/espeak-ng.data,onnxruntime-node/bin/napi-v6/linux/x64/*}",
+      "excludeFiles": "node_modules/onnxruntime-node/bin/napi-v6/{darwin,win32,linux/arm64}/**",
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
     { "source": "/api/check", "destination": "/api/station?stationRoute=check" },
     { "source": "/api/review", "destination": "/api/station?stationRoute=review" },

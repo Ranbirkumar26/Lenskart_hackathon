@@ -5,6 +5,10 @@
   "engines": {
     "node": ">=20"
   },
+  "scripts": {
+    "postinstall": "node lib/install-voices.mjs",
+    "voices": "node lib/install-voices.mjs --fetch"
+  },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1194.0",
     "@aws-sdk/client-polly": "^3.1194.0",
@@ -15,7 +19,9 @@
     "@supabase/supabase-js": "^2.120.1",
     "@vercel/functions": "^4.0.3",
     "@vercel/oidc-aws-credentials-provider": "^4.0.5",
+    "fft.js": "4.0.4",
     "kafkajs": "^2.2.4",
-    "langsmith": "^0.16.1"
+    "langsmith": "^0.16.1",
+    "onnxruntime-node": "1.24.3"
   }
 }

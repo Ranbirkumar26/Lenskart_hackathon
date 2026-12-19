@@ -297,6 +297,7 @@ function assistant(run) {
     const question = $('question').value.trim();
     if (!question) return;
     window.replyAudio.stop();
+    window.replyAudio.unlock?.(lang.value);
     const provider = modelRoute.value;
     const intent = classify(question);
     const id = ++request;

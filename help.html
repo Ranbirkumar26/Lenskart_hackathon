@@ -47,7 +47,7 @@
 
 <div id="log"></div>
 
-<script src="/voice/reply.js"></script>
+<script src="/voice/reply.js?v=18"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -75,6 +75,7 @@ function add(html, cls){ const d=document.createElement('div'); d.className='bub
 async function ask(question){
   if (!question.trim()) return;
   const id=++request, language=lang;
+  replyAudio.unlock?.(language);
   replyAudio.stop();
   add(esc(question), 'q');
   const pending = add('<span class="meta">Looking through the SOPs and the check log</span>', 'a');
