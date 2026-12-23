@@ -1,0 +1,364 @@
+WEBVTT
+
+00:00:00.036 --> 00:00:03.829
+It's your first shift. Two right
+lens packets look almost identical.
+
+00:00:03.829 --> 00:00:05.500
+Which one goes in the box?
+
+00:00:05.740 --> 00:00:09.999
+You reach for the wrong one.
+Listen to what the phone tells you.
+
+00:00:10.632 --> 00:00:14.800
+[Hindi] Stop. Replace the right lens and scan again.
+
+00:00:14.871 --> 00:00:18.867
+That instruction came from the
+phone itself. The packer can
+
+00:00:18.867 --> 00:00:21.100
+fix the mistake, even offline.
+
+00:00:21.145 --> 00:00:24.907
+Lenskart tracks individual items.
+Saathi helps the person
+
+00:00:24.907 --> 00:00:27.900
+holding the item decide what to do next.
+
+00:00:28.028 --> 00:00:32.178
+Let's follow one pair of glasses,
+from a factory bench to a
+
+00:00:32.178 --> 00:00:35.000
+customer asking how progressive lenses work.
+
+00:00:35.240 --> 00:00:39.097
+At the order desk, I choose
+progressive lenses and generate
+
+00:00:39.097 --> 00:00:40.773
+a fresh set of labels.
+
+00:00:41.572 --> 00:00:46.231
+The order slip ties the frame and
+both lens packets to one store.
+
+00:00:46.231 --> 00:00:48.400
+Each item gets its own code.
+
+00:00:48.640 --> 00:00:51.978
+We'll keep the spare packet nearby to test the check.
+
+00:00:51.978 --> 00:00:54.406
+The pickup reference stays at the desk.
+
+00:00:55.188 --> 00:00:59.023
+On the factory phone, the three voice packs are saved.
+
+00:00:59.023 --> 00:01:01.100
+I'll take this device offline.
+
+00:01:01.340 --> 00:01:06.398
+Scan the order slip. The phone reads
+the order and prompts the packer.
+
+00:01:06.848 --> 00:01:08.700
+[English] Scan the frame tag.
+
+00:01:08.745 --> 00:01:13.340
+Imagine the barcode is scratched.
+The printed frame code is still clear,
+
+00:01:13.340 --> 00:01:15.400
+so I photograph just that line.
+
+00:01:15.440 --> 00:01:18.459
+Our trained reader recognises the characters locally.
+
+00:01:18.459 --> 00:01:22.200
+Tesseract provides a second
+option when the reader needs help.
+
+00:01:22.440 --> 00:01:27.892
+I check the proposed code against the
+tag and confirm. Now listen in Kannada.
+
+00:01:28.119 --> 00:01:31.200
+[Kannada] Scan the left lens packet.
+
+00:01:31.432 --> 00:01:35.832
+The left lens matches. For the
+right eye, this order needs
+
+00:01:35.832 --> 00:01:37.768
+R-250. Here's the spare.
+
+00:01:38.040 --> 00:01:40.611
+Watch what happens when I scan it.
+
+00:01:41.132 --> 00:01:45.300
+[Hindi] Stop. Replace the right lens and scan again.
+
+00:01:45.331 --> 00:01:48.052
+Packing pauses. The screen shows both codes,
+
+00:01:48.052 --> 00:01:51.900
+and the Hindi instruction tells me
+exactly which packet to replace.
+
+00:01:52.140 --> 00:01:55.947
+I put the spare back in its
+tray and scan the right one.
+
+00:01:55.947 --> 00:01:57.444
+All three checks pass.
+
+00:01:58.135 --> 00:02:01.452
+Only now does the phone create a dispatch QR.
+
+00:02:01.452 --> 00:02:05.000
+The order and its correction history travel together.
+
+00:02:05.043 --> 00:02:09.324
+Back on the same laptop, I choose
+Store and check the destination.
+
+00:02:09.324 --> 00:02:11.600
+The factory phone is still offline.
+
+00:02:11.840 --> 00:02:16.106
+I enlarge the package code on the
+phone and scan it at the store.
+
+00:02:16.106 --> 00:02:17.648
+Watch the order number.
+
+00:02:18.240 --> 00:02:22.894
+It's the same order. The associate
+can see which packet was corrected,
+
+00:02:22.894 --> 00:02:25.802
+and that every label matched before dispatch.
+
+00:02:25.947 --> 00:02:29.196
+One scan gives the next person the full story.
+
+00:02:29.196 --> 00:02:32.967
+They can answer a question about
+packing without calling the
+
+00:02:32.967 --> 00:02:35.000
+factory or retyping the order.
+
+00:02:35.032 --> 00:02:38.373
+A new associate asks if anything
+went wrong at the factory.
+
+00:02:38.373 --> 00:02:42.200
+They type Hindi in English letters
+and choose Hindi for the answer.
+
+00:02:42.440 --> 00:02:46.964
+[Hindi] The right lens was
+corrected once before dispatch.
+
+00:02:46.964 --> 00:02:49.473
+Then all three labels matched.
+
+00:02:50.219 --> 00:02:53.997
+Which lens did this customer order? Saathi uses the
+
+00:02:53.997 --> 00:02:55.981
+selected shipment to answer.
+
+00:02:56.048 --> 00:02:59.733
+For a customer trying progressives,
+the associate can explain
+
+00:02:59.733 --> 00:03:03.600
+the different zones for distance,
+computer work and reading.
+
+00:03:03.648 --> 00:03:07.421
+To identify a frame, check
+its tag against the catalogue.
+
+00:03:07.421 --> 00:03:10.200
+Here the model, finish and order agree.
+
+00:03:10.240 --> 00:03:13.550
+For warranty questions, check the invoice and terms.
+
+00:03:13.550 --> 00:03:16.900
+For a return, document the issue with the customer.
+
+00:03:17.140 --> 00:03:21.443
+Here's an earlier Kannada
+answer about a red stop screen.
+
+00:03:22.047 --> 00:03:28.042
+[Kannada] Replace the wrong item
+with the correct one shown on screen,
+
+00:03:28.042 --> 00:03:35.000
+then scan again. Return the wrong item
+to its tray, never to another order.
+
+00:03:35.035 --> 00:03:38.184
+The answer cites the packing
+procedure, so a new employee
+
+00:03:38.184 --> 00:03:39.500
+can check the source.
+
+00:03:39.549 --> 00:03:43.253
+A more detailed lens question
+combines the shipment record
+
+00:03:43.253 --> 00:03:45.000
+with the staff glossary.
+
+00:03:45.040 --> 00:03:48.484
+At pickup, a different reference
+keeps the package on hold.
+
+00:03:48.484 --> 00:03:50.300
+Let's match the original slip.
+
+00:03:50.436 --> 00:03:53.282
+The correct reference completes the handover.
+
+00:03:53.282 --> 00:03:55.500
+Both attempts appear in Activity.
+
+00:03:55.545 --> 00:03:59.707
+When the phone reconnects,
+its queued events sync through Supabase.
+
+00:03:59.707 --> 00:04:02.000
+Both teams can follow the timeline.
+
+00:04:02.035 --> 00:04:05.385
+Here's a separate packing station
+example. The operator gets
+
+00:04:05.385 --> 00:04:08.800
+an immediate stop, a successful
+rescan and updated counters.
+
+00:04:08.841 --> 00:04:12.347
+Supervisors can trace an order,
+review uncertain readings
+
+00:04:12.347 --> 00:04:15.000
+and spot trends on the drift dashboard.
+
+00:04:15.038 --> 00:04:18.124
+Here's how it works. The browser stores the scanner,
+
+00:04:18.124 --> 00:04:21.800
+label reader, validation rules
+and voice prompts for offline use.
+
+00:04:21.837 --> 00:04:25.148
+Fixed rules compare each code and control release.
+
+00:04:25.148 --> 00:04:28.600
+Every routine check runs without a paid model call.
+
+00:04:28.648 --> 00:04:32.415
+LangGraph coordinates the
+agents that interpret a question
+
+00:04:32.415 --> 00:04:35.600
+and retrieve relevant procedures from Supabase.
+
+00:04:35.633 --> 00:04:40.062
+On Amazon Bedrock, Claude drafts
+an answer from the evidence.
+
+00:04:40.062 --> 00:04:42.500
+GPT independently checks the claims.
+
+00:04:42.542 --> 00:04:46.193
+Staff see references they can
+inspect. Questions that need
+
+00:04:46.193 --> 00:04:48.500
+more evidence can go to a person.
+
+00:04:48.533 --> 00:04:51.708
+Vercel serves the application to phones and laptops.
+
+00:04:51.708 --> 00:04:54.800
+Each new station can use the same web address.
+
+00:04:54.836 --> 00:04:58.363
+For future scale, the proposed
+design adds Kafka for events
+
+00:04:58.363 --> 00:05:00.000
+and Elasticsearch for search.
+
+00:05:00.035 --> 00:05:03.499
+What does that cost? Routine
+checks and recorded instructions
+
+00:05:03.499 --> 00:05:05.000
+use zero paid inference.
+
+00:05:05.212 --> 00:05:09.350
+We estimate thirty six paise in model charges for a
+
+00:05:09.350 --> 00:05:11.388
+complete assisted question.
+
+00:05:11.497 --> 00:05:16.700
+We estimate seventeen rupees for a
+hundred and eighty three model calls.
+
+00:05:16.741 --> 00:05:20.716
+Now imagine ten stores, each
+handling a hundred orders a day.
+
+00:05:20.716 --> 00:05:23.100
+That's thirty thousand orders a month.
+
+00:05:23.144 --> 00:05:26.673
+With shared hosting, database and estimated model use,
+
+00:05:26.673 --> 00:05:30.000
+that works out to about eighteen paise per order.
+
+00:05:30.037 --> 00:05:35.000
+All thirty seven tests passed.
+All eighty generated package codes decoded.
+
+00:05:35.042 --> 00:05:40.000
+Our offline reader matched two hundred
+and nineteen synthetic labels exactly.
+
+00:05:40.037 --> 00:05:43.796
+A pilot can start on familiar
+devices, with multilingual
+
+00:05:43.796 --> 00:05:46.400
+guidance and a history for supervisors.
+
+00:05:46.439 --> 00:05:50.044
+From a first shift on the packing
+line to a customer's first
+
+00:05:50.044 --> 00:05:53.600
+pair of progressives, every
+handover carries the same story.
+
+00:05:53.840 --> 00:05:57.447
+Lenskart tracks the journey
+of eyewear. Saathi guides the
+
+00:05:57.447 --> 00:05:59.290
+people who make it happen.
