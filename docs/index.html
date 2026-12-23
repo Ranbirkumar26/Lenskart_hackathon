@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050543">
+<title>Saathi | Factory to store</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:linear-gradient(130deg,#04042e,#08134d);color:#fafbff;min-height:100vh}a{color:#8eeefa; text-underline-offset:5px}header,main,footer{max-width:1220px;margin:auto;padding:22px 28px}header,nav,.brand,.links,footer{display:flex;flex-wrap:wrap;align-items:center;gap:20px}header,footer{justify-content:space-between}header{border-bottom:1px solid #293667}header a,.versions a{text-decoration:none;font-weight:650}.brand{font-weight:750;font-size:30px;gap:12px;letter-spacing:-1px}.brand svg{width:49px}nav{font-size:15px}.eyebrow,time{color:#89eff8;letter-spacing:1px;font:600 13px/1.5 ui-monospace,monospace}h1{font-size:clamp(30px,3.9vw,54px);line-height:1.15;letter-spacing:-.04em;margin:6px 0 14px}p{margin:6px 0 16px;color:#c5d5f3}.versions{display:flex;gap:7px;background:#182961;border-radius:14px;padding:5px;width:fit-content;margin:18px 0}.versions a{padding:9px 18px;border-radius:10px;display:block;color:#e0ebff}.versions a[aria-current]{color:#030339;background:#88edf6}.screen{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:24px;margin:12px 0 20px;align-items:start}video{background:#030325;width:100%;aspect-ratio:16/9;border-radius:15px;display:block;box-shadow:0 0 0 1px #435688}button{display:flex;gap:14px;align-items:center;text-align:left;color:#d3e0fe;background:transparent;border:0;border-radius:6px;width:100%;padding:12px 8px;cursor:pointer;font:inherit;font-size:15px}button[aria-current],button:hover{background:#1b306a;color:white}button:focus-visible,a:focus-visible{outline:2px solid #fff}aside>div{margin:2px 8px 8px}.links,footer{font-size:15px}footer{border-top:1px solid #293667;color:#c3d2f8}footer p{margin:0;max-width:860px;font-size:14px}@media(max-width:900px){.screen{grid-template-columns:1fr;gap:18px}main,header,footer{padding:18px}#chapters{display:grid;grid-template-columns:1fr 1fr}header,nav{gap:12px}button{font-size:14px;gap:8px;padding:10px 4px}.versions{font-size:14px}.versions a{padding:10px}.links{font-size:14px}time{font-size:12px}.brand{font-size:24px}}@media(max-width:510px){#chapters{grid-template-columns:1fr}.screen{position:relative}nav{font-size:13px}.eyebrow{font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="6 12 52 39" aria-hidden="true"><path d="M32 32C15 4 0 46 19 45C32 45 34 19 46 19C63 19 50 58 32 32Z" stroke="#87e7f3" stroke-width="5" fill="none"/></svg>Saathi</div>
+<nav><a href="https://packing-check-iamai26.vercel.app/journey/index.html#order">Try the app</a><a href="https://github.com/Ranbirkumar26/Lenskart_hackathon">GitHub</a></nav>
+</header>
+<main>
+<div class="eyebrow">TRACK 07 &nbsp; / &nbsp; STAFF ASSISTANCE</div>
+<h1>One order. Two teams.</h1>
+<p>Follow a lens mix-up from the factory bench to the store counter. Turn on sound for English, Hindi and Kannada.</p>
+<div class="versions"><a id="full" href="?cut=full">Main demo · 6 min</a><a id="short" href="?cut=short">Short cut · 3 min</a></div>
+<div class="screen"><div><video id="video" playsinline controls preload="metadata" poster="demo-run/saathi.jpg"></video>
+<p id="notice" role="status"></p>
+<div class="links"><a id="file" download href="demo-run/packing-demo-run.mp4">Download MP4</a><a id="captions" download href="demo-run/packing-demo-run.srt">English subtitles</a></div></div>
+<aside><div class="eyebrow">CHAPTERS</div><section id="chapters" aria-label="Video chapters"></section></aside></div>
+</main>
+<footer><p>Recorded with synthetic orders and simulated camera input. The full demo includes earlier cloud Q&amp;A results. Costs are estimates. The scale design is a proposal.</p><a href="https://packing-check-iamai26.vercel.app/journey/architecture.html">Architecture</a></footer>
+<script>
+const byId = id => document.getElementById(id);
+const short = new URLSearchParams(location.search).get('cut') === 'short';
+const base = 'demo-run/' + (short ? 'saathi-3min' : 'packing-demo-run');
+const player = byId('video');
+byId(short ? 'short' : 'full').setAttribute('aria-current','page');
+byId('file').href = player.src = base + '.mp4';
+byId('captions').href = base + '.srt';
+if (short) player.removeAttribute('poster');
+const starts = short ? [0,16.9,23.5,72.8,79.8,115.1,134.8,141.4,162.8] : [0,35,55,125,155,225,255,300,340];
+const labels = ['The first shift','Create an order','Factory guidance','Store receipt','Staff questions','Pickup and activity','Architecture','Cost and evidence','Pilot design'];
+const buttons = starts.map((s,i) => {
+  const b = document.createElement('button');
+  const time = document.createElement('time');
+  time.textContent = Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  b.append(time,labels[i]);
+  b.onclick = () => {player.currentTime=s; player.play().catch(()=>{byId('notice').textContent='Press play to start the chapter.'});};
+  byId('chapters').appendChild(b);
+  return b;
+});
+const showChapter = () => {
+ const current = starts.findLastIndex(t=>t<=player.currentTime);
+ buttons.forEach((b,i)=>i===current ? b.setAttribute('aria-current','step') : b.removeAttribute('aria-current'));
+};
+showChapter();
+player.addEventListener('timeupdate', showChapter);
+player.addEventListener('error',()=>byId('notice').textContent='Download the MP4 to watch on your device.');
+</script>
+</body>
+</html>
