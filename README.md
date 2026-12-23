@@ -4,6 +4,16 @@
 
 [Try the live demo](https://packing-check-iamai26.vercel.app/journey/index.html#order) · [Guided walkthrough](https://packing-check-iamai26.vercel.app/journey/explore.html) · [Live architecture](https://packing-check-iamai26.vercel.app/journey/architecture.html)
 
+## Demo videos
+
+**[Download the full walkthrough · 6 min](https://raw.githubusercontent.com/Ranbirkumar26/Lenskart_hackathon/main/docs/demo-run/packing-demo-run.mp4)** · [Download the short cut · 3 min](https://raw.githubusercontent.com/Ranbirkumar26/Lenskart_hackathon/main/docs/demo-run/saathi-3min.mp4) · [Chapters and subtitles](docs/demo-run/demo-run.md)
+
+[![Saathi main demo. Follow one order from a factory correction to store pickup. Download the six-minute MP4.](docs/demo-run/saathi.jpg)](https://raw.githubusercontent.com/Ranbirkumar26/Lenskart_hackathon/main/docs/demo-run/packing-demo-run.mp4)
+
+Turn on sound to hear the English, Hindi and Kannada instructions. Both videos include English captions. To play them offline with chapter controls, download the repository and open `docs/index.html`.
+
+## How Saathi helps
+
 A factory employee picks up the wrong right-lens packet. Saathi blocks dispatch and says what to replace in the employee's language. When a store employee scans the corrected package, they can see what happened, even if the factory phone is still offline. The same scan gives them the order context to explain the lenses and check the pickup reference.
 
 The demo uses synthetic orders, labels and guidance. Use fresh sample data only. The app has no connection to Lenskart's inventory or customer systems.
